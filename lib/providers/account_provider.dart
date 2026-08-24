@@ -4,17 +4,23 @@ import '../services/api_client.dart';
 import '../services/storage_service.dart';
 
 class AccountState {
+  static const _unset = Object();
+
   final Account? account;
   final bool isLoading;
   final String? error;
 
   const AccountState({this.account, this.isLoading = false, this.error});
 
-  AccountState copyWith({Account? account, bool? isLoading, String? error}) {
+  AccountState copyWith({
+    Object? account = _unset,
+    bool? isLoading,
+    Object? error = _unset,
+  }) {
     return AccountState(
-      account: account ?? this.account,
+      account: identical(account, _unset) ? this.account : account as Account?,
       isLoading: isLoading ?? this.isLoading,
-      error: error,
+      error: identical(error, _unset) ? this.error : error as String?,
     );
   }
 }
@@ -25,7 +31,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
   AccountNotifier(this._apiClient) : super(const AccountState());
 
   Future<void> createAccount() async {
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, error: null);
     try {
       final email = await _apiClient.generateRandomEmail();
       final password = _apiClient.generateRandomPassword();
@@ -39,7 +45,13 @@ class AccountNotifier extends StateNotifier<AccountState> {
       ]);
       state = state.copyWith(account: account, isLoading: false);
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      await StorageService.clearAccountData();
+      _apiClient.setAuthToken(null);
+      state = state.copyWith(
+        account: null,
+        isLoading: false,
+        error: e.toString(),
+      );
     }
   }
 
@@ -53,7 +65,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
 
       if (accountId == null || email == null || password == null) {
         _apiClient.setAuthToken(null);
-        state = state.copyWith(isLoading: false);
+        state = state.copyWith(account: null, isLoading: false, error: null);
         return;
       }
 
@@ -75,24 +87,33 @@ class AccountNotifier extends StateNotifier<AccountState> {
     } catch (e) {
       await StorageService.clearAccountData();
       _apiClient.setAuthToken(null);
-      state = state.copyWith(isLoading: false, error: e.toString());
+      state = state.copyWith(account: null, isLoading: false, error: e.toString());
     }
   }
 
   Future<void> refreshAccount() async {
-    if (state.account == null) return;
-    state = state.copyWith(isLoading: true);
+    final account = state.account;
+    if (account == null) return;
+    state = state.copyWith(isLoading: true, error: null);
     try {
-      final account = await _apiClient.getAccount(state.account!.id);
-      state = state.copyWith(account: account, isLoading: false);
+      final refreshedAccount = await _apiClient.getAccount(account.id);
+      state = state.copyWith(
+        account: refreshedAccount,
+        isLoading: false,
+        error: null,
+      );
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      if (e is ApiException && (e.statusCode == 401 || e.statusCode == 404)) {
+        await loadStoredAccount();
+      } else {
+        state = state.copyWith(isLoading: false, error: e.toString());
+      }
     }
   }
 
   Future<void> deleteAccount() async {
     if (state.account == null) return;
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, error: null);
     try {
       await _apiClient.deleteAccount(state.account!.id);
       await StorageService.clearAccountData();
@@ -103,7 +124,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
   }
 
   void clearError() {
-    state = state.copyWith();
+    state = state.copyWith(error: null);
   }
 }
 

@@ -1,4 +1,4 @@
-/// Represents an available email domain
+/// Represents an available mail.tm domain.
 class Domain {
   final String id;
   final String domain;
@@ -18,34 +18,43 @@ class Domain {
 
   factory Domain.fromJson(Map<String, dynamic> json) {
     return Domain(
-      id: json['id'] as String,
-      domain: json['domain'] as String,
-      isActive: json['isActive'] as bool,
-      isPrivate: json['isPrivate'] as bool,
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      id: _domainString(json['id']),
+      domain: _domainString(json['domain']),
+      isActive: _domainBool(json['isActive'], defaultValue: true),
+      isPrivate: _domainBool(json['isPrivate']),
+      createdAt: _domainDate(json['createdAt']),
+      updatedAt: _domainDate(json['updatedAt']),
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'domain': domain,
-      'isActive': isActive,
-      'isPrivate': isPrivate,
-      'createdAt': createdAt.toIso8601String(),
-      'updatedAt': updatedAt.toIso8601String(),
-    };
-  }
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'domain': domain,
+        'isActive': isActive,
+        'isPrivate': isPrivate,
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
 
   @override
   String toString() => 'Domain(id: $id, domain: $domain, isActive: $isActive)';
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Domain && runtimeType == other.runtimeType && id == other.id;
+      identical(this, other) || other is Domain && id == other.id;
 
   @override
   int get hashCode => id.hashCode;
 }
+
+String _domainString(dynamic value) => value?.toString() ?? '';
+
+bool _domainBool(dynamic value, {bool defaultValue = false}) {
+  if (value == null) return defaultValue;
+  if (value is bool) return value;
+  return value.toString().toLowerCase() == 'true';
+}
+
+DateTime _domainDate(dynamic value) =>
+    DateTime.tryParse(value?.toString() ?? '') ??
+    DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);

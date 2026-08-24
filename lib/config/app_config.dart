@@ -18,6 +18,4 @@ class AppConfig {
   static const String pollingEnabledKey = 'polling_enabled';
   static const String pollingIntervalKey = 'polling_interval';
 
-  // Mock mode (for testing when API is unavailable)
-  static const bool enableMockMode = false;
 }

@@ -44,6 +44,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<SettingsState>(settingsProvider, (_, next) {
+      if (next.pollingInterval.toDouble() != _sliderValueNotifier.value) {
+        _sliderValueNotifier.value = next.pollingInterval.toDouble();
+      }
+    });
+
     final settings = ref.watch(settingsProvider);
 
     return Scaffold(
@@ -221,28 +227,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     '${AppConfig.maxBackoff.inMinutes}m',
                   ),
 
-                  const SizedBox(height: 16),
 
-                  // Mock mode toggle (for development/testing)
-                  SwitchListTile(
-                    title: const Text('Mock Mode'),
-                    subtitle: const Text(
-                      'Use mock data when API is unavailable (for testing)',
-                    ),
-                    value: settings.mockMode,
-                    onChanged: (bool value) {
-                      ref.read(settingsProvider.notifier).setMockMode(value);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            value
-                                ? 'Mock mode enabled - restart app to take effect'
-                                : 'Mock mode disabled',
-                          ),
-                        ),
-                      );
-                    },
-                  ),
                 ],
               ),
             ),

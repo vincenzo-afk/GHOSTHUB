@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -43,39 +44,31 @@ class ApiClient {
       final response = await _makeRequest('GET', '/domains');
       final data = json.decode(response.body);
 
-      // Log the raw response for debugging
-      print('Domains API Response: $data');
-
       List<dynamic> domainsList;
 
       if (data is List) {
         // Direct array response
         domainsList = data;
-      } else if (data is Map<String, dynamic> && data['hydra:member'] is List) {
-        // Hydra collection response
+      } else if (data is Map<String, dynamic> &&
+          data['hydra:member'] is List) {
         domainsList = data['hydra:member'] as List;
+      } else if (data is Map<String, dynamic> &&
+          data.containsKey('hydra:member') &&
+          data['hydra:member'] == null) {
+        return [];
       } else {
         throw ApiException(
             'Invalid response format: expected either a JSON array or an object with hydra:member array. '
             'Got: ${data.runtimeType}');
       }
 
-      // Convert and validate each domain
-      final domains =
-          domainsList.where((item) => item is Map<String, dynamic>).map((json) {
-        try {
-          return Domain.fromJson(json as Map<String, dynamic>);
-        } catch (e) {
-          print('Error parsing domain: $json');
-          print('Error details: $e');
-          rethrow;
-        }
-      }).toList();
-
-      print('Successfully parsed ${domains.length} domains');
+      final domains = domainsList
+          .whereType<Map>()
+          .map((item) => Domain.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
       return domains;
     } catch (e) {
-      print('Error in getDomains: $e');
+      if (e is ApiException) rethrow;
       throw ApiException('Failed to fetch domains: $e');
     }
   }
@@ -95,6 +88,7 @@ class ApiClient {
         json.decode(response.body) as Map<String, dynamic>,
       );
     } catch (e) {
+      if (e is ApiException) rethrow;
       throw ApiException('Failed to create account: $e');
     }
   }
@@ -128,6 +122,7 @@ class ApiClient {
         rethrow;
       }
     } catch (e) {
+      if (e is ApiException) rethrow;
       throw ApiException('Failed to authenticate: $e');
     }
   }
@@ -140,6 +135,7 @@ class ApiClient {
         json.decode(response.body) as Map<String, dynamic>,
       );
     } catch (e) {
+      if (e is ApiException) rethrow;
       throw ApiException('Failed to fetch account: $e');
     }
   }
@@ -149,21 +145,13 @@ class ApiClient {
     try {
       final response = await _makeRequest('GET', '/messages?page=$page');
 
-      // Log raw response for debugging
-      print('Messages API Response Status: ${response.statusCode}');
-      print('Messages API Response Body: ${response.body}');
-
-      // Handle empty responses
-      if (response.body.isEmpty) {
-        print('Empty response body received');
+      if (response.body.trim().isEmpty) {
         return [];
       }
 
       final data = json.decode(response.body);
 
-      // Handle null response
       if (data == null) {
-        print('Null response data received');
         return [];
       }
 
@@ -179,8 +167,8 @@ class ApiClient {
         } else if (data['messages'] is List) {
           // Alternative response format
           messagesList = data['messages'] as List;
-        } else if (data.isEmpty) {
-          print('Empty data object received');
+        } else if (data.isEmpty ||
+            (data.containsKey('hydra:member') && data['hydra:member'] == null)) {
           return [];
         } else {
           throw ApiException(
@@ -196,56 +184,52 @@ class ApiClient {
       // Convert and validate each message with enhanced error handling
       final List<Message> messages = [];
       for (final item in messagesList) {
-        if (item is! Map<String, dynamic>) {
-          print('Skipping invalid message format: $item');
+        if (item is! Map) {
           continue;
         }
+        final itemMap = Map<String, dynamic>.from(item);
 
         try {
           final sanitizedJson = {
-            'id': item['id'] ?? '',
-            'accountId': item['accountId'] ?? '',
-            'msgid': item['msgid'] ?? '',
-            'from': item['from'] ??
+            'id': itemMap['id'] ?? '',
+            'accountId': itemMap['accountId'] ?? '',
+            'msgid': itemMap['msgid'] ?? '',
+            'from': itemMap['from'] ??
                 {'address': 'unknown@example.com', 'name': 'Unknown'},
-            'to': (item['to'] as List?)?.whereType<Map>().toList() ?? [],
-            'cc': (item['cc'] as List?)?.whereType<Map>().toList() ?? [],
-            'bcc': (item['bcc'] as List?)?.whereType<Map>().toList() ?? [],
-            'subject': item['subject'] ?? 'No Subject',
-            'seen': item['seen'] ?? false,
-            'flagged': item['flagged'] ?? false,
-            'isDeleted': item['isDeleted'] ?? false,
-            'verifications': (item['verifications'] as List?)
+            'to': (itemMap['to'] as List?)?.whereType<Map>().toList() ?? [],
+            'cc': (itemMap['cc'] as List?)?.whereType<Map>().toList() ?? [],
+            'bcc': (itemMap['bcc'] as List?)?.whereType<Map>().toList() ?? [],
+            'subject': itemMap['subject'] ?? 'No Subject',
+            'seen': itemMap['seen'] ?? false,
+            'flagged': itemMap['flagged'] ?? false,
+            'isDeleted': itemMap['isDeleted'] ?? false,
+            'verifications': (itemMap['verifications'] as List?)
                     ?.whereType<String>()
                     .toList() ??
                 [],
-            'retention': item['retention'] ?? false,
+            'retention': itemMap['retention'] ?? false,
             'retentionDate':
-                item['retentionDate'] ?? DateTime.now().toIso8601String(),
-            'text': item['text'] ?? '',
-            'html': item['html'] ?? '',
-            'hasAttachments': item['hasAttachments'] ?? false,
+                itemMap['retentionDate'] ?? DateTime.now().toIso8601String(),
+            'text': itemMap['text'] ?? '',
+            'html': itemMap['html'] ?? '',
+            'hasAttachments': itemMap['hasAttachments'] ?? false,
             'attachments':
-                (item['attachments'] as List?)?.whereType<Map>().toList() ?? [],
-            'size': item['size'] ?? 0,
-            'downloadUrl': item['downloadUrl'] ?? '',
-            'createdAt': item['createdAt'] ?? DateTime.now().toIso8601String(),
-            'updatedAt': item['updatedAt'] ?? DateTime.now().toIso8601String(),
+                (itemMap['attachments'] as List?)?.whereType<Map>().toList() ?? [],
+            'size': itemMap['size'] ?? 0,
+            'downloadUrl': itemMap['downloadUrl'] ?? '',
+            'createdAt': itemMap['createdAt'] ?? DateTime.now().toIso8601String(),
+            'updatedAt': itemMap['updatedAt'] ?? DateTime.now().toIso8601String(),
           };
 
           messages.add(Message.fromJson(sanitizedJson));
-          print('Successfully parsed message: ${sanitizedJson['subject']}');
-        } catch (e) {
-          print('Error parsing message: $item');
-          print('Error details: $e');
+        } catch (_) {
           // Continue processing other messages instead of throwing
         }
       }
 
-      print('Successfully parsed ${messages.length} messages');
       return messages;
     } catch (e) {
-      print('Error in getMessages: $e');
+      if (e is ApiException) rethrow;
       throw ApiException('Failed to fetch messages: $e');
     }
   }
@@ -254,10 +238,6 @@ class ApiClient {
   Future<Message> getMessage(String messageId) async {
     try {
       final response = await _makeRequest('GET', '/messages/$messageId');
-
-      // Log response for debugging
-      print('Message Detail Response Status: ${response.statusCode}');
-      print('Message Detail Response Body: ${response.body}');
 
       final data = json.decode(response.body);
 
@@ -303,7 +283,7 @@ class ApiClient {
 
       return Message.fromJson(sanitizedJson);
     } catch (e) {
-      print('Error fetching message: $e');
+      if (e is ApiException) rethrow;
       throw ApiException('Failed to fetch message: $e');
     }
   }
@@ -319,38 +299,36 @@ class ApiClient {
       return Message.fromJson(
         json.decode(response.body) as Map<String, dynamic>,
       );
-    } catch (e) {
+        } catch (e) {
+      if (e is ApiException) rethrow;
       throw ApiException('Failed to mark message as seen: $e');
     }
   }
-
   /// Deletes a message
   Future<void> deleteMessage(String messageId) async {
     try {
       await _makeRequest('DELETE', '/messages/$messageId');
-    } catch (e) {
+        } catch (e) {
+      if (e is ApiException) rethrow;
       throw ApiException('Failed to delete message: $e');
     }
   }
-
   /// Deletes the account
   Future<void> deleteAccount(String accountId) async {
     try {
       await _makeRequest('DELETE', '/accounts/$accountId');
       // Clear the auth token after successful deletion
       setAuthToken(null);
-      print('Account successfully deleted and token cleared');
     } catch (e) {
       // If the account is already deleted, just clear the token
       if (e is ApiException && (e.statusCode == 401 || e.statusCode == 404)) {
         setAuthToken(null);
-        print('Account already deleted, cleared token');
         return;
       }
+            if (e is ApiException) rethrow;
       throw ApiException('Failed to delete account: $e');
     }
   }
-
   /// Makes an HTTP request with bounded exponential backoff for transient
   /// server failures and rate limits.
   Future<http.Response> _makeRequest(
@@ -416,8 +394,12 @@ class ApiClient {
         }
 
         throw ApiException(errorMessage, response.statusCode);
+      } on TimeoutException {
+        throw const ApiException('The request timed out. Please try again.');
       } on SocketException {
         throw const ApiException('No internet connection');
+      } on http.ClientException catch (e) {
+        throw ApiException('Network error: ${e.message}');
       } on HttpException catch (e) {
         throw ApiException('Network error: $e');
       } catch (e) {

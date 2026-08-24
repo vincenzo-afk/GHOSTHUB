@@ -54,7 +54,7 @@ class StorageService {
   /// Retrieves polling enabled setting
   static Future<bool> getPollingEnabled() async {
     final value = await _storage.read(key: AppConfig.pollingEnabledKey);
-    return value == 'true';
+    return value == null ? true : value == 'true';
   }
 
   /// Stores polling interval setting
@@ -65,8 +65,11 @@ class StorageService {
 
   /// Retrieves polling interval setting
   static Future<int> getPollingInterval() async {
-    final value = await _storage.read(key: AppConfig.pollingIntervalKey);
-    return int.tryParse(value ?? '') ?? AppConfig.defaultPollingInterval;
+    final value = int.tryParse(
+      await _storage.read(key: AppConfig.pollingIntervalKey) ?? '',
+    );
+    if (value == null) return AppConfig.defaultPollingInterval;
+    return value.clamp(5, 300).toInt();
   }
 
   /// Clears all stored data

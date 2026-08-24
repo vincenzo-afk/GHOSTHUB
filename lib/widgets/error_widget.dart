@@ -5,6 +5,7 @@ class CustomErrorWidget extends StatelessWidget {
   final String? actionText;
   final VoidCallback? onAction;
   final IconData? icon;
+  final IconData? actionIcon;
 
   const CustomErrorWidget({
     super.key,
@@ -12,6 +13,7 @@ class CustomErrorWidget extends StatelessWidget {
     this.actionText,
     this.onAction,
     this.icon,
+    this.actionIcon,
   });
 
   @override
@@ -45,7 +47,7 @@ class CustomErrorWidget extends StatelessWidget {
               const SizedBox(height: 32),
               FilledButton.icon(
                 onPressed: onAction,
-                icon: const Icon(Icons.refresh),
+                icon: Icon(actionIcon ?? Icons.refresh),
                 label: Text(actionText!),
               ),
             ],

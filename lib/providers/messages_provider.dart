@@ -9,6 +9,8 @@ import 'settings_provider.dart';
 
 /// State class for messages management
 class MessagesState {
+  static const _unset = Object();
+
   final List<Message> messages;
   final bool isLoading;
   final bool isRefreshing;
@@ -27,15 +29,17 @@ class MessagesState {
     List<Message>? messages,
     bool? isLoading,
     bool? isRefreshing,
-    String? error,
-    DateTime? lastUpdated,
+    Object? error = _unset,
+    Object? lastUpdated = _unset,
   }) {
     return MessagesState(
       messages: messages ?? this.messages,
       isLoading: isLoading ?? this.isLoading,
       isRefreshing: isRefreshing ?? this.isRefreshing,
-      error: error,
-      lastUpdated: lastUpdated ?? this.lastUpdated,
+      error: identical(error, _unset) ? this.error : error as String?,
+      lastUpdated: identical(lastUpdated, _unset)
+          ? this.lastUpdated
+          : lastUpdated as DateTime?,
     );
   }
 }
@@ -48,9 +52,23 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
   Future<void>? _refreshFuture;
   bool _isPolling = false;
   bool _settingsListenerRegistered = false;
+  bool _accountListenerRegistered = false;
 
   MessagesNotifier(this._apiClient, this._ref) : super(const MessagesState()) {
+    _registerAccountListener();
     _startPolling();
+  }
+
+  void _registerAccountListener() {
+    if (_accountListenerRegistered) return;
+    _accountListenerRegistered = true;
+    _ref.listen<AccountState>(accountProvider, (previous, next) {
+      final previousId = previous?.account?.id;
+      final nextId = next.account?.id;
+      if (previousId != nextId) {
+        state = const MessagesState();
+      }
+    });
   }
 
   @override
@@ -66,6 +84,8 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
     final accountState = _ref.read(accountProvider);
     if (accountState.account == null) {
       state = state.copyWith(
+        messages: const [],
+        lastUpdated: null,
         error: 'No active account found',
         isLoading: false,
         isRefreshing: false,
@@ -184,18 +204,18 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
     }
   }
 
-  /// Deletes a message
-  Future<void> deleteMessage(String messageId) async {
+  /// Deletes a message and reports whether the server operation succeeded.
+  Future<bool> deleteMessage(String messageId) async {
     try {
       await _apiClient.deleteMessage(messageId);
 
-      // Remove the message from the current list
       final updatedMessages =
           state.messages.where((m) => m.id != messageId).toList();
-
-      state = state.copyWith(messages: updatedMessages);
+      state = state.copyWith(messages: updatedMessages, error: null);
+      return true;
     } catch (e) {
       state = state.copyWith(error: e.toString());
+      return false;
     }
   }
 
@@ -226,13 +246,11 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
 
     _pollingTimer = Timer.periodic(interval, (_) async {
       if (_isPolling || state.isLoading || state.isRefreshing) {
-        print('Skipping poll: operation in progress');
         return;
       }
 
       final accountState = _ref.read(accountProvider);
       if (accountState.account == null) {
-        print('Skipping poll: no active account');
         return;
       }
 
@@ -285,7 +303,7 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
 
   /// Clears any error state
   void clearError() {
-    state = state.copyWith();
+    state = state.copyWith(error: null);
   }
 
   /// Gets unread message count

@@ -1,4 +1,4 @@
-/// Represents a temporary email account
+/// Represents a temporary email account.
 class Account {
   final String id;
   final String address;
@@ -22,37 +22,30 @@ class Account {
 
   factory Account.fromJson(Map<String, dynamic> json) {
     return Account(
-      id: json['id'] as String,
-      address: json['address'] as String,
-      quota: json['quota'] as int,
-      used: json['used'] as int,
-      isDisabled: json['isDisabled'] as bool,
-      isDeleted: json['isDeleted'] as bool,
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      id: _accountString(json['id']),
+      address: _accountString(json['address'], fallback: 'unknown@example.com'),
+      quota: _accountInt(json['quota']),
+      used: _accountInt(json['used']),
+      isDisabled: _accountBool(json['isDisabled']),
+      isDeleted: _accountBool(json['isDeleted']),
+      createdAt: _accountDate(json['createdAt']),
+      updatedAt: _accountDate(json['updatedAt']),
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'id': id,
-      'address': address,
-      'quota': quota,
-      'used': used,
-      'isDisabled': isDisabled,
-      'isDeleted': isDeleted,
-      'createdAt': createdAt.toIso8601String(),
-      'updatedAt': updatedAt.toIso8601String(),
-    };
-  }
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'address': address,
+        'quota': quota,
+        'used': used,
+        'isDisabled': isDisabled,
+        'isDeleted': isDeleted,
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
 
-  /// Returns the username part of the email address
   String get username => address.split('@').first;
-
-  /// Returns the domain part of the email address
-  String get domain => address.split('@').last;
-
-  /// Returns the quota usage as a percentage
+  String get domain => address.contains('@') ? address.split('@').last : '';
   double get quotaUsagePercent => quota > 0 ? (used / quota) * 100 : 0.0;
 
   @override
@@ -60,9 +53,30 @@ class Account {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Account && runtimeType == other.runtimeType && id == other.id;
+      identical(this, other) || other is Account && id == other.id;
 
   @override
   int get hashCode => id.hashCode;
+}
+
+String _accountString(dynamic value, {String fallback = ''}) {
+  final result = value?.toString();
+  return result == null || result.isEmpty ? fallback : result;
+}
+
+int _accountInt(dynamic value) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+bool _accountBool(dynamic value) {
+  if (value is bool) return value;
+  return value?.toString().toLowerCase() == 'true';
+}
+
+DateTime _accountDate(dynamic value) {
+  if (value is DateTime) return value;
+  return DateTime.tryParse(value?.toString() ?? '') ??
+      DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 }

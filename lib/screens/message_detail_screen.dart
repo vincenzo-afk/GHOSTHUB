@@ -5,7 +5,6 @@ import 'package:clipboard/clipboard.dart';
 import 'package:intl/intl.dart';
 import '../providers/messages_provider.dart';
 import '../models/message.dart';
-import '../services/api_client.dart';
 
 class MessageDetailScreen extends ConsumerStatefulWidget {
   final String messageId;
@@ -34,59 +33,51 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
 
     setState(() {
       _isLoading = true;
-      _message = null; // Reset message while loading
+      _message = null;
     });
 
     try {
-      // First try to get the message from the provider's state
-      final messageState = ref.read(messagesProvider);
-      final cachedMessage = messageState.messages.firstWhere(
-        (m) => m.id == widget.messageId,
-        orElse: () => throw const ApiException('Message not in cache'),
-      );
+      // Show a cached preview immediately when available, but always request
+      // the detail resource so uncached and truncated messages also work.
+      final cachedMessages = ref.read(messagesProvider).messages;
+      for (final message in cachedMessages) {
+        if (message.id == widget.messageId) {
+          if (mounted) {
+            setState(() => _message = message);
+          }
+          break;
+        }
+      }
 
-      // Set cached message immediately while we load fresh data
-      setState(() {
-        _message = cachedMessage;
-      });
-
-      // Try to get fresh message data
-      final freshMessage = await ref
+      final loadedMessage = await ref
           .read(messagesProvider.notifier)
           .getMessage(widget.messageId);
 
       if (!mounted) return;
 
-      if (freshMessage != null) {
-        setState(() {
-          _message = freshMessage;
-          _isLoading = false;
-        });
-
-        // Mark as seen if not already
-        if (!freshMessage.seen) {
-          await ref
-              .read(messagesProvider.notifier)
-              .markMessageAsSeen(widget.messageId);
+      if (loadedMessage == null) {
+        setState(() => _isLoading = false);
+        if (_message == null) {
+          _showError('Failed to load message details.');
         }
-      } else if (_message == null) {
-        // Only show error if we don't have cached data
-        setState(() {
-          _isLoading = false;
-          // Message will remain null, showing error state
-        });
-        _showError('Failed to load message details.');
+        return;
       }
-    } catch (e) {
-      print('Error loading message: $e');
-      if (!mounted) return;
 
       setState(() {
+        _message = loadedMessage;
         _isLoading = false;
       });
 
+      if (!loadedMessage.seen) {
+        await ref
+            .read(messagesProvider.notifier)
+            .markMessageAsSeen(widget.messageId);
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => _isLoading = false);
       if (_message == null) {
-        // Only show error if we don't have any message data
         _showError('Failed to load message: ${e.toString()}');
       }
     }
@@ -465,16 +456,15 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                   subtitle: Text(
                     '${attachment.contentType} • ${_formatSize(attachment.size)}',
                   ),
-                  trailing: const Icon(Icons.download),
-                  onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Attachment download not implemented in demo',
-                        ),
-                      ),
-                    );
-                  },
+                  trailing: attachment.downloadUrl.isEmpty
+                      ? null
+                      : const Icon(Icons.link),
+                  onTap: attachment.downloadUrl.isEmpty
+                      ? null
+                      : () => _copyToClipboard(
+                            attachment.downloadUrl,
+                            'Attachment URL copied',
+                          ),
                 ),
               ),
             )),
@@ -622,11 +612,14 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
           FilledButton(
             onPressed: () async {
               Navigator.of(context).pop();
-              await ref
+              final deleted = await ref
                   .read(messagesProvider.notifier)
                   .deleteMessage(widget.messageId);
-              if (mounted) {
+              if (!mounted) return;
+              if (deleted) {
                 Navigator.of(context).pop();
+              } else {
+                _showError('Failed to delete message.');
               }
             },
             child: const Text('Delete'),

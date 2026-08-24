@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/storage_service.dart';
 import '../config/app_config.dart';
@@ -8,39 +6,26 @@ import '../config/app_config.dart';
 class SettingsState {
   final bool pollingEnabled;
   final int pollingInterval;
-  final bool mockMode;
-
   const SettingsState({
     this.pollingEnabled = true,
     this.pollingInterval = AppConfig.defaultPollingInterval,
-    this.mockMode = AppConfig.enableMockMode,
   });
 
   SettingsState copyWith({
     bool? pollingEnabled,
     int? pollingInterval,
-    bool? mockMode,
   }) {
     return SettingsState(
       pollingEnabled: pollingEnabled ?? this.pollingEnabled,
       pollingInterval: pollingInterval ?? this.pollingInterval,
-      mockMode: mockMode ?? this.mockMode,
     );
   }
 }
 
 /// Provider for managing app settings
 class SettingsNotifier extends StateNotifier<SettingsState> {
-  Timer? _debounceTimer;
-
   SettingsNotifier() : super(const SettingsState()) {
     _loadSettings();
-  }
-
-  @override
-  void dispose() {
-    _debounceTimer?.cancel();
-    super.dispose();
   }
 
   /// Loads settings from storage
@@ -77,29 +62,17 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     // Update state immediately for smooth UI
     state = state.copyWith(pollingInterval: interval);
 
-    // Cancel previous timer if it exists
-    _debounceTimer?.cancel();
-
-    // Debounce the storage operation
-    _debounceTimer = Timer(const Duration(milliseconds: 500), () async {
-      try {
-        await StorageService.storePollingInterval(interval);
-      } catch (e) {
-        // Handle error if needed
-      }
-    });
-  }
-
-  /// Toggles mock mode (for testing)
-  void setMockMode(bool enabled) {
-    state = state.copyWith(mockMode: enabled);
+    try {
+      await StorageService.storePollingInterval(interval);
+    } catch (_) {
+      // Keep the in-memory value usable if local persistence is unavailable.
+    }
   }
 
   /// Resets all settings to defaults
   Future<void> resetToDefaults() async {
     await setPollingEnabled(true);
     await setPollingInterval(AppConfig.defaultPollingInterval);
-    setMockMode(AppConfig.enableMockMode);
   }
 }
 

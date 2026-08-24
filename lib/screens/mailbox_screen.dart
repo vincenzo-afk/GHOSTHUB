@@ -45,7 +45,7 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: messagesState.isRefreshing ? null : _onRefresh,
+            onPressed: messagesState.isRefreshing ? null : _refreshFromAction,
           ),
         ],
       ),
@@ -56,9 +56,15 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
   Widget _buildBody(MessagesState messagesState, AccountState accountState) {
     // Show error if no account is available
     if (accountState.account == null) {
-      return const CustomErrorWidget(
+      return CustomErrorWidget(
         message: 'No active email account found',
         actionText: 'Go Back',
+        actionIcon: Icons.arrow_back,
+        onAction: () {
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          }
+        },
       );
     }
 
@@ -96,7 +102,7 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
         subtitle:
             'Your inbox is empty. Messages will appear here when they arrive.',
         actionText: 'Refresh',
-        onAction: _onRefresh,
+        onAction: _refreshFromAction,
       );
     }
 
@@ -171,8 +177,16 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
     try {
       await ref.read(messagesProvider.notifier).refresh();
       _refreshController.refreshCompleted();
-    } catch (e) {
+    } catch (_) {
       _refreshController.refreshFailed();
+    }
+  }
+
+  Future<void> _refreshFromAction() async {
+    try {
+      await ref.read(messagesProvider.notifier).refresh();
+    } catch (_) {
+      // The provider exposes the error banner; no refresher is attached here.
     }
   }
 
