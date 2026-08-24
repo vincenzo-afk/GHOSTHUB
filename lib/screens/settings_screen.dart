@@ -107,8 +107,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         overlayShape: SliderComponentShape.noOverlay,
                         trackShape: const RectangularSliderTrackShape(),
                         trackHeight: 4.0,
-                        thumbShape: const RoundSliderThumbShape(
-                            enabledThumbRadius: 10.0),
+                        thumbShape: const RoundSliderThumbShape(),
                         tickMarkShape:
                             const RoundSliderTickMarkShape(tickMarkRadius: 2.0),
                       ),
@@ -146,7 +145,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: Theme.of(
                               context,
-                            ).colorScheme.onSurface.withOpacity(0.7),
+                            ).colorScheme.onSurface.withValues(alpha: 0.7),
                           ),
                     ),
                   ],
@@ -181,7 +180,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(
                             context,
-                          ).colorScheme.onSurface.withOpacity(0.7),
+                          ).colorScheme.onSurface.withValues(alpha: 0.7),
                         ),
                   ),
                 ],

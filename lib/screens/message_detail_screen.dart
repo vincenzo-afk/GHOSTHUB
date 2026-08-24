@@ -290,7 +290,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               color: Theme.of(
                                 context,
-                              ).colorScheme.onSurface.withOpacity(0.7),
+                              ).colorScheme.onSurface.withValues(alpha: 0.7),
                             ),
                       ),
                     ],
@@ -534,7 +534,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                 color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: Theme.of(context).colorScheme.outline.withOpacity(0.3),
+                  color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
                 ),
               ),
               child: _showHtml && _message!.html.isNotEmpty
@@ -615,7 +615,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
               final deleted = await ref
                   .read(messagesProvider.notifier)
                   .deleteMessage(widget.messageId);
-              if (!mounted) return;
+              if (!context.mounted) return;
               if (deleted) {
                 Navigator.of(context).pop();
               } else {

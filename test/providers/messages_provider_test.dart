@@ -136,9 +136,7 @@ void main() {
       'loadMessages should not proceed when no account is available',
       () async {
         // Arrange
-        container.read(accountProvider.notifier).state = const AccountState(
-          isLoading: false,
-        );
+        container.read(accountProvider.notifier).state = const AccountState();
 
         // Act
         await container.read(messagesProvider.notifier).loadMessages();
@@ -330,7 +328,6 @@ void main() {
     test('clearError should remove error from state', () {
       // Arrange
       container.read(messagesProvider.notifier).state = const MessagesState(
-        isLoading: false,
         error: 'Some error',
       );
 

@@ -17,14 +17,19 @@ class MailboxScreen extends ConsumerStatefulWidget {
 
 class _MailboxScreenState extends ConsumerState<MailboxScreen> {
   final RefreshController _refreshController =
-      RefreshController(initialRefresh: false);
+      RefreshController();
 
   @override
   void initState() {
     super.initState();
     // Load messages on screen initialization
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(messagesProvider.notifier).loadMessages();
+      final messagesState = ref.read(messagesProvider);
+      if (messagesState.messages.isEmpty &&
+          messagesState.lastUpdated == null &&
+          messagesState.error == null) {
+        ref.read(messagesProvider.notifier).loadMessages();
+      }
     });
   }
 
@@ -96,13 +101,21 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
 
     // Show empty state
     if (messagesState.messages.isEmpty) {
-      return EmptyStateWidget(
-        icon: Icons.mail_outline,
-        title: 'No messages yet',
-        subtitle:
-            'Your inbox is empty. Messages will appear here when they arrive.',
-        actionText: 'Refresh',
-        onAction: _refreshFromAction,
+      return Column(
+        children: [
+          Expanded(
+            child: EmptyStateWidget(
+              icon: Icons.mail_outline,
+              title: 'No messages yet',
+              subtitle:
+                  'Your inbox is empty. Messages will appear here when they arrive.',
+              actionText: 'Refresh',
+              onAction: _refreshFromAction,
+            ),
+          ),
+          if (messagesState.lastUpdated != null)
+            _buildLastUpdated(messagesState.lastUpdated!),
+        ],
       );
     }
 
@@ -157,18 +170,7 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
 
         // Last updated indicator
         if (messagesState.lastUpdated != null)
-          Container(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              'Last updated: ${_formatLastUpdated(messagesState.lastUpdated!)}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withOpacity(0.6),
-                  ),
-            ),
-          ),
+          _buildLastUpdated(messagesState.lastUpdated!),
       ],
     );
   }
@@ -188,6 +190,21 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
     } catch (_) {
       // The provider exposes the error banner; no refresher is attached here.
     }
+  }
+
+  Widget _buildLastUpdated(DateTime lastUpdated) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      child: Text(
+        'Last updated: ${_formatLastUpdated(lastUpdated)}',
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context)
+                  .colorScheme
+                  .onSurface
+                  .withValues(alpha: 0.6),
+            ),
+      ),
+    );
   }
 
   void _navigateToMessageDetail(String messageId) {

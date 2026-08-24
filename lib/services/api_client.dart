@@ -116,7 +116,7 @@ class ApiClient {
         // If authentication fails due to account not existing, clear the token
         if (e is ApiException && (e.statusCode == 401 || e.statusCode == 404)) {
           setAuthToken(null);
-          throw ApiException(
+          throw const ApiException(
               'Account not found or deleted. Please generate a new email.');
         }
         rethrow;
@@ -242,7 +242,7 @@ class ApiClient {
       final data = json.decode(response.body);
 
       if (data == null) {
-        throw ApiException('Received null response from server');
+        throw const ApiException('Received null response from server');
       }
 
       if (data is! Map<String, dynamic>) {

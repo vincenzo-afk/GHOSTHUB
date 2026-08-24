@@ -65,7 +65,8 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
     _ref.listen<AccountState>(accountProvider, (previous, next) {
       final previousId = previous?.account?.id;
       final nextId = next.account?.id;
-      if (previousId != nextId) {
+      if ((previousId != null && previousId != nextId) ||
+          (previousId != null && nextId == null)) {
         state = const MessagesState();
       }
     });

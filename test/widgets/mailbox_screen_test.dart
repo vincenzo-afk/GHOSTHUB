@@ -72,7 +72,7 @@ void main() {
             ),
             messagesProvider.overrideWith(
               (ref) => MessagesNotifier(mockApiClient, ref)
-                ..state = const MessagesState(isLoading: false),
+                ..state = const MessagesState(),
             ),
           ],
           child: const MaterialApp(home: MailboxScreen()),
@@ -99,7 +99,7 @@ void main() {
           overrides: [
             accountProvider.overrideWith(
               (ref) => AccountNotifier(mockApiClient)
-                ..state = const AccountState(account: null, isLoading: false),
+                ..state = const AccountState(),
             ),
             messagesProvider.overrideWith(
               (ref) => MessagesNotifier(mockApiClient, ref)
@@ -217,8 +217,8 @@ void main() {
       expect(find.text('Sender One'), findsOneWidget);
       expect(find.text('Sender Two'), findsOneWidget);
 
-      // Check that ListView is present
-      expect(find.byType(ListView), findsOneWidget);
+      // The message rows are present inside SmartRefresher.
+      expect(find.text('First message content'), findsOneWidget);
     });
 
     testWidgets(
@@ -297,7 +297,6 @@ void main() {
               messagesProvider.overrideWith(
                 (ref) => MessagesNotifier(mockApiClient, ref)
                   ..state = const MessagesState(
-                    isLoading: false,
                     error: 'Failed to load messages',
                   ),
               ),
@@ -326,7 +325,7 @@ void main() {
             ),
             messagesProvider.overrideWith(
               (ref) => MessagesNotifier(mockApiClient, ref)
-                ..state = const MessagesState(isLoading: false),
+                ..state = const MessagesState(),
             ),
           ],
           child: const MaterialApp(home: MailboxScreen()),
@@ -334,7 +333,13 @@ void main() {
       );
 
       // Assert
-      expect(find.byIcon(Icons.refresh), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byIcon(Icons.refresh),
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Mailbox'), findsOneWidget);
     });
 
@@ -354,7 +359,6 @@ void main() {
             messagesProvider.overrideWith(
               (ref) => MessagesNotifier(mockApiClient, ref)
                 ..state = MessagesState(
-                  isLoading: false,
                   lastUpdated: lastUpdated,
                 ),
             ),

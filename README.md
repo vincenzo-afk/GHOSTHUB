@@ -63,7 +63,7 @@ The resolved versions below are taken from `pubspec.lock`; the SDK constraints a
 | Area | Technology | Version or constraint |
 |---|---|---|
 | Application | Flutter | `>=3.29.0` in the resolved lockfile |
-| Language | Dart | `>=3.9.0 <4.0.0` in the resolved lockfile |
+| Language | Dart | `>=3.7.0 <4.0.0` in the resolved lockfile |
 | UI | Flutter Material 3 | Flutter SDK |
 | State management | `flutter_riverpod` | `2.6.1` resolved |
 | HTTP | `http` | `1.5.0` resolved |
