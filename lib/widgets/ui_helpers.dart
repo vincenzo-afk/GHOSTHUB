@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -77,6 +79,40 @@ Future<void> openLink(BuildContext context, String? url) async {
   if (!opened && context.mounted) {
     showMessage(context, 'No app could open this link.');
   }
+}
+
+/// Text that depends on the current time and refreshes itself.
+class LiveText extends StatefulWidget {
+  final String Function() build;
+  final TextStyle? style;
+
+  const LiveText(this.build, {super.key, this.style});
+
+  @override
+  State<LiveText> createState() => _LiveTextState();
+}
+
+class _LiveTextState extends State<LiveText> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => setState(() {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(widget.build(), style: widget.style);
 }
 
 /// Short age such as "5m ago", or the date for older times.

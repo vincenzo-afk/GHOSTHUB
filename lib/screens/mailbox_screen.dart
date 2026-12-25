@@ -149,8 +149,8 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
         if (state.lastUpdated != null)
           Padding(
             padding: const EdgeInsets.all(8),
-            child: Text(
-              'Last updated: ${formatAge(state.lastUpdated!)}',
+            child: LiveText(
+              () => 'Last updated: ${formatAge(state.lastUpdated!)}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
