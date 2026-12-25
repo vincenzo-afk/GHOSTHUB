@@ -12,6 +12,7 @@ void showMessage(BuildContext context, String text) {
 
 Future<void> copyText(BuildContext context, String text, String done) async {
   await Clipboard.setData(ClipboardData(text: text));
+  await HapticFeedback.selectionClick();
   if (context.mounted) showMessage(context, done);
 }
 
