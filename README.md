@@ -4,46 +4,54 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 
 [Download the Android app](https://github.com/vincenzo-afk/GHOSTHUB/releases/latest/download/GhostHub.apk) · [All releases](https://github.com/vincenzo-afk/GHOSTHUB/releases) · [Report a bug](https://github.com/vincenzo-afk/GHOSTHUB/issues/new?template=bug_report.md)
 
+<p>
+  <img src="website/assets/app-inbox.png" width="240" alt="Inbox with a verification code ready to copy">
+  <img src="website/assets/app-message.png" width="240" alt="Open message with images blocked">
+</p>
+
 ## Features
 
-- Random addresses, or names you choose, with up to 10 inboxes at once
-- Inbox with search, unread filter, pull to refresh, swipe to delete and automatic checking
+**Addresses**
+
+- Random addresses, or names you choose, with up to 10 labeled inboxes at once
+- Copy, share or show an address as a QR code, or copy new ones automatically
+- Strong random passwords for sign-ups
+
+**Inbox**
+
 - Verification codes found in messages and copied with one tap
-- Remote images blocked until you allow them, and links shown in full before they open
-- Attachment downloads (primary mail service only)
+- Search, filters for unread messages and codes, swipe to delete, empty the inbox
+- Automatic checking with an alert for new mail while the app is open
+- Attachment downloads (primary mail service only), sharing, and adjustable text size
+
+**Privacy**
+
+- Remote images blocked until you allow them
+- Links listed with their real destination and confirmed before they open
+- No accounts, advertising or analytics
+
+**App**
+
 - Black and white design, light and dark
 - Updates offered and installed from inside the Android app
 
-## Publish an update
+## Install
 
-1. Raise `version` in `pubspec.yaml`, for example from `1.1.0+2` to `1.2.0+3`.
-2. Add a section for that version to `CHANGELOG.md`. The app shows it with the update.
-3. Push to `main`.
+Download the [latest APK](https://github.com/vincenzo-afk/GHOSTHUB/releases/latest/download/GhostHub.apk) on a device with Android 6.0 or newer and open it. Android asks you to allow installs from your browser the first time. Later versions are offered inside the app.
 
-The [Release workflow](.github/workflows/release.yml) tests the app, builds and signs the APK, and publishes it as a GitHub release. Installed apps look for a new release at launch and when they return to the foreground (at most every 6 hours), then offer **Update now**. A push that does not change the version releases nothing. On platforms other than Android, the app opens the release page instead.
+If the download is not available, no version has been released yet.
 
-### Signing key
+## Documentation
 
-Android only installs an update that is signed with the same key as the installed app. The workflow reads the key from two repository secrets and fails without them:
-
-| Secret | Content |
+| Document | Content |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | The keystore file, base64 encoded, with a key named `ghosthub` |
-| `ANDROID_KEYSTORE_PASSWORD` | Password of the keystore and the key |
-
-GitHub does not show secrets again, so keep a backup of the keystore and password. If they are lost, users have to uninstall the app before they can install a newer version. To sign on your own computer, put the keystore in `android/` and describe it in `android/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Git ignores both files.
-
-## Host the website
-
-`website/` is a static site without a build step. Upload its contents to any host, or connect the repository and set `website` as the root (publish) directory. Headers for Vercel (`vercel.json`) and for Netlify and Cloudflare Pages (`_headers`) are included.
-
-To try it locally:
-
-```bash
-python -m http.server 8000 --directory website
-```
-
-The download button always points at the latest GitHub release.
+| [Releasing](docs/RELEASING.md) | Publish an update and set up the signing key |
+| [Website](docs/WEBSITE.md) | Host the website |
+| [Architecture](docs/ARCHITECTURE.md) | How the app works inside |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Common problems and their solutions |
+| [Privacy](docs/PRIVACY.md) | What data is handled, and by whom |
+| [Contributing](CONTRIBUTING.md) | How to propose a change |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## Develop the app
 
@@ -68,6 +76,7 @@ lib/
 ├── utils/       Text helpers, including verification code detection
 └── widgets/     Shared UI
 website/         Static website with a browser inbox
+docs/            Guides
 ```
 
 ### Mail services
