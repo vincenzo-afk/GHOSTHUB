@@ -351,6 +351,14 @@ class _CreateButtons extends ConsumerWidget {
                 },
           child: const Text('Choose my own name'),
         ),
+        TextButton(
+          onPressed: () => copyText(
+            context,
+            ref.read(apiClientProvider).generateRandomPassword(),
+            'Strong password copied. Save it before you copy anything else.',
+          ),
+          child: const Text('Copy a strong password'),
+        ),
       ],
     );
   }
