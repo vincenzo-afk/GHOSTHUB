@@ -159,6 +159,26 @@ class AccountNotifier extends StateNotifier<AccountState> {
     }
   }
 
+  /// Deletes every inbox. Inboxes the server could not delete are kept, so
+  /// that they can be tried again; returns whether none are left.
+  Future<bool> deleteAllInboxes() async {
+    if (state.isLoading) return false;
+    state = state.copyWith(isLoading: true, error: null);
+    final kept = <MailSession>[];
+    for (final inbox in state.inboxes) {
+      _apiClient.useSession(inbox);
+      try {
+        await _apiClient.deleteInbox();
+      } catch (_) {
+        kept.add(inbox);
+      }
+    }
+    if (!mounted) return false;
+    _activate(kept.firstOrNull, kept);
+    await _save();
+    return kept.isEmpty;
+  }
+
   void _activate(MailSession? session, List<MailSession> inboxes) {
     // The client must point at the new inbox before listeners start loading.
     _apiClient.useSession(session);

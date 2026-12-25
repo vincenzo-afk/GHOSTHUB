@@ -65,6 +65,23 @@ void main() {
     expect(notifier.state.error, 'Offline');
   });
 
+  test('deleting all inboxes keeps those the server refused', () async {
+    final notifier = AccountNotifier(api);
+    for (final id in ['a', 'b']) {
+      when(api.createInbox()).thenAnswer((_) async => _session(id));
+      await notifier.createAccount();
+    }
+    var calls = 0;
+    when(api.deleteInbox()).thenAnswer((_) async {
+      if (++calls == 1) throw const ApiException('Offline');
+    });
+
+    expect(await notifier.deleteAllInboxes(), isFalse);
+    expect(notifier.state.inboxes.map((i) => i.id), ['b']);
+    expect(await notifier.deleteAllInboxes(), isTrue);
+    expect(notifier.state.account, isNull);
+  });
+
   test('inbox labels survive a restart', () async {
     final notifier = AccountNotifier(api);
     when(api.createInbox()).thenAnswer((_) async => _session('a'));
