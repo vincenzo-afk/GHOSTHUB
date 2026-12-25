@@ -17,12 +17,16 @@ class SettingsState {
   /// Whether a new address is copied as soon as it exists.
   final bool autoCopy;
 
+  /// Size of message text relative to the system text size.
+  final double textScale;
+
   const SettingsState({
     this.pollingEnabled = true,
     this.pollingInterval = AppConfig.defaultPollingInterval,
     this.themeMode = ThemeMode.system,
     this.loadImages = false,
     this.autoCopy = false,
+    this.textScale = 1,
   });
 
   SettingsState copyWith({
@@ -31,6 +35,7 @@ class SettingsState {
     ThemeMode? themeMode,
     bool? loadImages,
     bool? autoCopy,
+    double? textScale,
   }) {
     return SettingsState(
       pollingEnabled: pollingEnabled ?? this.pollingEnabled,
@@ -38,6 +43,7 @@ class SettingsState {
       themeMode: themeMode ?? this.themeMode,
       loadImages: loadImages ?? this.loadImages,
       autoCopy: autoCopy ?? this.autoCopy,
+      textScale: textScale ?? this.textScale,
     );
   }
 }
@@ -52,12 +58,13 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
 
   Future<void> _loadSettings() async {
     try {
-      final (enabled, interval, theme, images, autoCopy) = await (
+      final (enabled, interval, theme, images, autoCopy, textScale) = await (
         StorageService.getPollingEnabled(),
         StorageService.getPollingInterval(),
         StorageService.getThemeMode(),
         StorageService.getLoadImages(),
         StorageService.getAutoCopy(),
+        StorageService.getTextScale(),
       ).wait;
       // A change made while loading is newer than what was stored.
       if (!mounted || _changed) return;
@@ -67,6 +74,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         themeMode: theme,
         loadImages: images,
         autoCopy: autoCopy,
+        textScale: textScale,
       );
     } catch (_) {
       // Defaults stay in use when storage is unavailable.
@@ -106,6 +114,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         () => StorageService.storeAutoCopy(enabled),
       );
 
+  Future<void> setTextScale(double scale) => _apply(
+        state.copyWith(textScale: scale),
+        () => StorageService.storeTextScale(scale),
+      );
+
   /// Resets all settings to defaults
   Future<void> resetToDefaults() async {
     const defaults = SettingsState();
@@ -114,6 +127,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await setThemeMode(defaults.themeMode);
     await setLoadImages(defaults.loadImages);
     await setAutoCopy(defaults.autoCopy);
+    await setTextScale(defaults.textScale);
   }
 
   Future<void> _apply(SettingsState next, Future<void> Function() save) async {

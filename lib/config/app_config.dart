@@ -31,6 +31,10 @@ class AppConfig {
   static const String themeModeKey = 'theme_mode';
   static const String loadImagesKey = 'load_remote_images';
   static const String autoCopyKey = 'auto_copy_address';
+  static const String textScaleKey = 'message_text_scale';
+
+  static const double minTextScale = 0.8;
+  static const double maxTextScale = 1.8;
 
   // Single-account keys written by version 1.0.0, read once for migration.
   static const String tokenKey = 'auth_token';

@@ -93,6 +93,16 @@ class StorageService {
     return ThemeMode.values.asNameMap()[value] ?? ThemeMode.system;
   }
 
+  static Future<void> storeTextScale(double scale) =>
+      _storage.write(key: AppConfig.textScaleKey, value: '$scale');
+
+  static Future<double> getTextScale() async {
+    final value = double.tryParse(
+      await _storage.read(key: AppConfig.textScaleKey) ?? '',
+    );
+    return (value ?? 1).clamp(AppConfig.minTextScale, AppConfig.maxTextScale);
+  }
+
   static Future<void> storeAutoCopy(bool enabled) =>
       _storage.write(key: AppConfig.autoCopyKey, value: '$enabled');
 
