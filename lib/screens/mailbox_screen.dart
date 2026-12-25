@@ -24,6 +24,66 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
   bool _unreadOnly = false;
   bool _codesOnly = false;
 
+  /// Messages picked for a bulk action; not empty while selecting.
+  final Set<String> _selected = {};
+
+  void _toggle(String id) => setState(() {
+    if (!_selected.remove(id)) _selected.add(id);
+  });
+
+  Future<void> _deleteSelected() async {
+    final ids = _selected.toList();
+    final confirmed = await confirm(
+      context,
+      title:
+          ids.length == 1
+              ? 'Delete message?'
+              : 'Delete ${ids.length} messages?',
+      message: 'This cannot be undone.',
+      action: 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+    setState(_selected.clear);
+    final deleted = await ref
+        .read(messagesProvider.notifier)
+        .deleteMessages(ids);
+    if (!deleted && mounted) {
+      showMessage(context, 'Some messages could not be deleted.');
+    }
+  }
+
+  AppBar _buildSelectionBar(List<Message> visible) => AppBar(
+    leading: IconButton(
+      icon: const Icon(Icons.close),
+      tooltip: 'Cancel selection',
+      onPressed: () => setState(_selected.clear),
+    ),
+    title: Text('${_selected.length} selected'),
+    actions: [
+      IconButton(
+        icon: const Icon(Icons.select_all),
+        tooltip: 'Select all',
+        onPressed:
+            () => setState(
+              () => _selected.addAll([for (final m in visible) m.id]),
+            ),
+      ),
+      IconButton(
+        icon: const Icon(Icons.mark_email_read_outlined),
+        tooltip: 'Mark as read',
+        onPressed: () {
+          ref.read(messagesProvider.notifier).markAsSeen({..._selected});
+          setState(_selected.clear);
+        },
+      ),
+      IconButton(
+        icon: const Icon(Icons.delete_outline),
+        tooltip: 'Delete selected',
+        onPressed: _deleteSelected,
+      ),
+    ],
+  );
+
   @override
   void dispose() {
     _search.dispose();
@@ -65,7 +125,9 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(messagesProvider);
-    final address = ref.watch(accountProvider.select((s) => s.account?.address));
+    final address = ref.watch(
+      accountProvider.select((s) => s.account?.address),
+    );
     final hasUnread = ref.watch(unreadCountProvider) > 0;
 
     // A search belongs to the inbox it was typed in.
@@ -74,58 +136,68 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
         _search.clear();
         _unreadOnly = false;
         _codesOnly = false;
+        _selected.clear();
       });
     });
+    // Messages can disappear while they are selected.
+    _selected.retainAll({for (final message in state.messages) message.id});
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Inbox'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.bookmarks_outlined),
-            tooltip: 'Saved messages',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const SavedMessagesScreen(),
+      appBar:
+          _selected.isNotEmpty
+              ? _buildSelectionBar(_filter(state.messages))
+              : AppBar(
+                title: const Text('Inbox'),
+                actions: [
+                  IconButton(
+                    icon: const Icon(Icons.bookmarks_outlined),
+                    tooltip: 'Saved messages',
+                    onPressed:
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SavedMessagesScreen(),
+                          ),
+                        ),
+                  ),
+                  if (hasUnread)
+                    IconButton(
+                      icon: const Icon(Icons.done_all),
+                      tooltip: 'Mark all as read',
+                      onPressed:
+                          ref.read(messagesProvider.notifier).markAllAsSeen,
+                    ),
+                  if (address != null)
+                    IconButton(
+                      icon: const Icon(Icons.refresh),
+                      tooltip: 'Refresh',
+                      onPressed: state.isRefreshing ? null : _refresh,
+                    ),
+                  if (state.messages.isNotEmpty)
+                    IconButton(
+                      icon: const Icon(Icons.delete_sweep_outlined),
+                      tooltip: 'Empty inbox',
+                      onPressed: _empty,
+                    ),
+                ],
+                bottom:
+                    state.isRefreshing
+                        ? const PreferredSize(
+                          preferredSize: Size.fromHeight(2),
+                          child: LinearProgressIndicator(minHeight: 2),
+                        )
+                        : null,
               ),
-            ),
-          ),
-          if (hasUnread)
-            IconButton(
-              icon: const Icon(Icons.done_all),
-              tooltip: 'Mark all as read',
-              onPressed: ref.read(messagesProvider.notifier).markAllAsSeen,
-            ),
-          if (address != null)
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Refresh',
-              onPressed: state.isRefreshing ? null : _refresh,
-            ),
-          if (state.messages.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.delete_sweep_outlined),
-              tooltip: 'Empty inbox',
-              onPressed: _empty,
-            ),
-        ],
-        bottom: state.isRefreshing
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
+      body:
+          address == null
+              ? EmptyStateWidget(
+                icon: Icons.alternate_email,
+                title: 'No active inbox',
+                subtitle: 'Create a temporary address to start receiving mail.',
+                actionText: 'Create an address',
+                actionIcon: Icons.add,
+                onAction: widget.onCreateInbox,
               )
-            : null,
-      ),
-      body: address == null
-          ? EmptyStateWidget(
-              icon: Icons.alternate_email,
-              title: 'No active inbox',
-              subtitle: 'Create a temporary address to start receiving mail.',
-              actionText: 'Create an address',
-              actionIcon: Icons.add,
-              onAction: widget.onCreateInbox,
-            )
-          : _buildInbox(state, address),
+              : _buildInbox(state, address),
     );
   }
 
@@ -170,14 +242,18 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
         Expanded(
           child: RefreshIndicator(
             onRefresh: _refresh,
-            child: messages.isEmpty
-                ? _buildEmpty(isFiltered: state.messages.isNotEmpty, address)
-                : ListView.separated(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    itemCount: messages.length,
-                    separatorBuilder: (_, __) => const Divider(),
-                    itemBuilder: (_, index) => _buildItem(messages[index]),
-                  ),
+            child:
+                messages.isEmpty
+                    ? _buildEmpty(
+                      isFiltered: state.messages.isNotEmpty,
+                      address,
+                    )
+                    : ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemCount: messages.length,
+                      separatorBuilder: (_, __) => const Divider(),
+                      itemBuilder: (_, index) => _buildItem(messages[index]),
+                    ),
           ),
         ),
         if (state.lastUpdated != null)
@@ -186,8 +262,8 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
             child: LiveText(
               () => 'Last updated: ${formatAge(state.lastUpdated!)}',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
       ],
@@ -207,13 +283,14 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
             decoration: InputDecoration(
               hintText: 'Search messages',
               prefixIcon: const Icon(Icons.search, size: 20),
-              suffixIcon: _search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close, size: 20),
-                      tooltip: 'Clear search',
-                      onPressed: () => setState(_search.clear),
-                    ),
+              suffixIcon:
+                  _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        tooltip: 'Clear search',
+                        onPressed: () => setState(_search.clear),
+                      ),
             ),
           ),
           const SizedBox(height: 8),
@@ -240,25 +317,28 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
   /// Scrollable, so that pull-to-refresh also works without messages.
   Widget _buildEmpty(String address, {required bool isFiltered}) {
     return LayoutBuilder(
-      builder: (_, constraints) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: SizedBox(
-          height: constraints.maxHeight,
-          child: isFiltered
-              ? const EmptyStateWidget(
-                  icon: Icons.search_off,
-                  title: 'No matching messages',
-                )
-              : EmptyStateWidget(
-                  icon: Icons.mail_outline,
-                  title: 'No messages yet',
-                  subtitle: 'Mail sent to $address appears here.',
-                  actionText: 'Copy address',
-                  actionIcon: Icons.copy,
-                  onAction: () => copyText(context, address, 'Address copied'),
-                ),
-        ),
-      ),
+      builder:
+          (_, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: SizedBox(
+              height: constraints.maxHeight,
+              child:
+                  isFiltered
+                      ? const EmptyStateWidget(
+                        icon: Icons.search_off,
+                        title: 'No matching messages',
+                      )
+                      : EmptyStateWidget(
+                        icon: Icons.mail_outline,
+                        title: 'No messages yet',
+                        subtitle: 'Mail sent to $address appears here.',
+                        actionText: 'Copy address',
+                        actionIcon: Icons.copy,
+                        onAction:
+                            () => copyText(context, address, 'Address copied'),
+                      ),
+            ),
+          ),
     );
   }
 
@@ -266,7 +346,10 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
     final colors = Theme.of(context).colorScheme;
     return Dismissible(
       key: ValueKey(message.id),
-      direction: DismissDirection.endToStart,
+      direction:
+          _selected.isEmpty
+              ? DismissDirection.endToStart
+              : DismissDirection.none,
       background: ColoredBox(
         color: colors.inverseSurface,
         child: Align(
@@ -277,12 +360,13 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
           ),
         ),
       ),
-      confirmDismiss: (_) => confirm(
-        context,
-        title: 'Delete message?',
-        message: message.subject,
-        action: 'Delete',
-      ),
+      confirmDismiss:
+          (_) => confirm(
+            context,
+            title: 'Delete message?',
+            message: message.subject,
+            action: 'Delete',
+          ),
       onDismissed: (_) async {
         final deleted = await ref
             .read(messagesProvider.notifier)
@@ -293,11 +377,17 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
       },
       child: MessageListItem(
         message: message,
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => MessageDetailScreen(message: message),
-          ),
-        ),
+        isSelected: _selected.contains(message.id),
+        onLongPress: () => _toggle(message.id),
+        onTap:
+            () =>
+                _selected.isNotEmpty
+                    ? _toggle(message.id)
+                    : Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => MessageDetailScreen(message: message),
+                      ),
+                    ),
       ),
     );
   }

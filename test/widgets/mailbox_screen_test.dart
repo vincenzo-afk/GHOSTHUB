@@ -128,6 +128,29 @@ void main() {
     expect(find.text('No matching messages'), findsOneWidget);
   });
 
+  testWidgets('long press selects several messages to delete', (tester) async {
+    await pump(
+      tester,
+      MessagesState(
+        messages: [message('a', 'One'), message('b', 'Two'), message('c', 'Three')],
+      ),
+    );
+    await tester.longPress(find.text('One'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Two'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Delete selected'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Three'), findsOneWidget);
+    expect(find.text('One'), findsNothing);
+    expect(find.text('Inbox'), findsOneWidget);
+    verifyNever(api.deleteMessage('c'));
+  });
+
   testWidgets('a saved message stays readable without the mail service',
       (tester) async {
     when(api.getMessage('a')).thenAnswer(
