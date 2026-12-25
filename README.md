@@ -29,6 +29,12 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 - Automatic checking with an alert for new mail in any of your inboxes while the app is open
 - Attachment downloads (primary mail service only), sharing, and adjustable text size
 
+**Phone numbers**
+
+- Rent a temporary number and read its SMS in the app, with your own [API key](#api-keys)
+- The highest price is shown and confirmed before you pay
+- Codes copied with one tap, and numbers canceled from the app
+
 **Privacy**
 
 - Remote images blocked until you allow them
@@ -59,6 +65,7 @@ Some features use services that need an account. Each user adds their own key un
 | Feature | Service | Notes |
 |---|---|---|
 | Temporary Gmail addresses | [Gmailnator on RapidAPI](https://rapidapi.com/johndevz/api/gmailnator) | The free plan allowed 50 requests a day in December 2026. Creating an address, refreshing its inbox and opening a message each use one, so these inboxes are only checked when you refresh them. |
+| Phone numbers | [SMSPool](https://www.smspool.net/) or [SMSCode](https://smscode.gg/) | Each number is paid from your balance at the service, so top it up there first. |
 
 Never put a key in the source code or in a build: anyone can extract it from the APK and use it up.
 
@@ -91,9 +98,9 @@ After changing `ApiClient`, regenerate the test mocks with `dart run build_runne
 lib/
 ├── config/      Defaults and storage keys
 ├── models/      Messages, accounts and saved inboxes
-├── providers/   Riverpod state: inboxes, messages, blocked senders, settings, updates
-├── screens/     Address, inbox, message, saved messages and settings
-├── services/    Mail clients, storage and update lookup
+├── providers/   Riverpod state: inboxes, messages, phone numbers, blocked senders, settings, updates
+├── screens/     Address, inbox, message, phone numbers, saved messages and settings
+├── services/    Mail and phone clients, storage and update lookup
 ├── utils/       Text helpers, including verification code detection
 └── widgets/     Shared UI
 website/         Static website with a browser inbox

@@ -12,6 +12,14 @@
 
 **"Your Gmail plan allows no more requests right now."** The daily limit is used up. Wait until it resets, or choose a larger plan on RapidAPI.
 
+**"Your balance is too low."** Phone numbers are paid from your balance at SMSPool or SMSCode. Top it up on the website of the service.
+
+**"No number is available for this choice right now."** Choose another country, or switch to the other service.
+
+**"The service did not confirm the order."** The number may have been paid for. Refresh and look under **My numbers** before you try again.
+
+**No SMS arrives on a rented number.** Some websites refuse these numbers. Cancel the number and try another. The service decides on refunds.
+
 **A backup is not accepted.** Paste all of the copied text. If you would exceed 10 inboxes, delete some first. A restored inbox only works while it still exists on the mail service.
 
 **"This inbox no longer exists."** The mail service removed the address. Delete the inbox and create a new one.

@@ -6,6 +6,8 @@ The app is written in Flutter with [Riverpod](https://riverpod.dev/) for state. 
 flowchart TD
     UI[Screens and widgets] --> P[Providers]
     P --> C[ApiClient]
+    P --> N[PhoneClient]
+    N --> Q[SMSPool or SMSCode]
     P --> S[StorageService]
     P --> U[UpdateService]
     C --> M[Primary mail service]
@@ -53,6 +55,18 @@ A temporary Gmail address is a third kind of inbox, created by `GmailClient` wit
 List responses contain an excerpt only. The body is requested when a message is opened.
 
 `SavedMessagesNotifier` keeps up to 50 full messages in secure storage, independent of their inbox. `BlockedSendersNotifier` keeps the blocked addresses, and `MessagesNotifier` leaves their messages out of the list.
+
+## Phone numbers
+
+`PhoneClient` has one implementation per service, and `PhoneNotifier` holds the state of each. The services keep the orders and their messages, so the app stores only a title for each number.
+
+Ordering spends money, so it follows stricter rules than other requests:
+
+- The user confirms a highest price, which is sent with the order.
+- Each order has an idempotency key. If the answer is lost, the order is repeated with the same key, which does not pay twice.
+- If the result is still unknown, the app says so instead of reporting a failure.
+
+Orders are checked every 5 seconds, only while a number waits for an SMS and the app is visible.
 
 ## Message safety
 
