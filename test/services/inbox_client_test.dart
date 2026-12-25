@@ -132,6 +132,19 @@ void main() {
     });
   });
 
+  test('a brief outage of the fallback service is retried', () async {
+    var claims = 0;
+    final api = ApiClient(
+      httpClient: MockClient((request) async {
+        if (request.url.path == '/domains') return _json([]);
+        if (++claims == 1) return _json({}, 503);
+        return _json({'email_addr': 'x@fallback.example', 'sid_token': 's'});
+      }),
+    );
+    expect((await api.createInbox()).address, 'x@fallback.example');
+    expect(claims, 2);
+  });
+
   test('a taken custom name is reported instead of using the fallback', () {
     final api = ApiClient(
       httpClient: MockClient(

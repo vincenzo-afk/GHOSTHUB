@@ -120,11 +120,19 @@ class FallbackMailClient {
   Future<dynamic> _get(Map<String, String> query) async {
     final uri =
         Uri.parse(AppConfig.fallbackBaseUrl).replace(queryParameters: query);
-    final http.Response response;
-    try {
-      response =
-          await _httpClient.get(uri).timeout(AppConfig.timeoutDuration);
-    } catch (_) {
+    http.Response? response;
+    // Every call is safe to repeat, so one hiccup does not reach the user.
+    for (var attempt = 0; attempt < 2; attempt++) {
+      if (attempt > 0) await Future<void>.delayed(AppConfig.initialBackoff);
+      try {
+        response =
+            await _httpClient.get(uri).timeout(AppConfig.timeoutDuration);
+        if (response.statusCode < 500) break;
+      } catch (_) {
+        // Try again, then report below.
+      }
+    }
+    if (response == null) {
       throw const ApiException(
         'Could not reach the mail service. Check your connection.',
       );
