@@ -10,12 +10,24 @@ class MailSession {
   final String password;
   final String? token;
 
+  /// Name given by the user, such as the website the address is used for.
+  final String label;
+
   const MailSession({
     required this.provider,
     required this.account,
     this.password = '',
     this.token,
+    this.label = '',
   });
+
+  MailSession withLabel(String label) => MailSession(
+        provider: provider,
+        account: account,
+        password: password,
+        token: token,
+        label: label,
+      );
 
   String get id => account.id;
   String get address => account.address;
@@ -32,6 +44,7 @@ class MailSession {
         ),
         password: json['password']?.toString() ?? '',
         token: json['token']?.toString(),
+        label: json['label']?.toString() ?? '',
       );
 
   Map<String, dynamic> toJson() => {
@@ -39,5 +52,6 @@ class MailSession {
         'account': account.toJson(),
         'password': password,
         if (token != null) 'token': token,
+        if (label.isNotEmpty) 'label': label,
       };
 }
