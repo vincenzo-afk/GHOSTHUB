@@ -114,6 +114,9 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
 
   String? get _inboxId => _ref.read(accountProvider).account?.id;
 
+  bool get _isCheckedManually =>
+      _ref.read(accountProvider).activeInbox?.isCheckedManually ?? false;
+
   @override
   void dispose() {
     _pollingTimer?.cancel();
@@ -295,7 +298,9 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
     if (_inForeground == inForeground) return;
     _inForeground = inForeground;
     _startPolling();
-    if (inForeground && _inboxId != null) loadMessages(silent: true);
+    if (inForeground && _inboxId != null && !_isCheckedManually) {
+      loadMessages(silent: true);
+    }
   }
 
   void _startPolling() {
@@ -306,7 +311,7 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
     _pollingTimer = Timer.periodic(
       Duration(seconds: settings.pollingInterval),
       (_) {
-        if (_inboxId != null && _activeLoad == null) {
+        if (_inboxId != null && _activeLoad == null && !_isCheckedManually) {
           loadMessages(silent: true);
         }
       },

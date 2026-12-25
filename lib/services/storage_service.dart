@@ -80,6 +80,37 @@ class StorageService {
         : {for (final address in json.decode(value) as List) '$address'};
   }
 
+  static Future<String?> getApiKey(String storageKey) =>
+      _storage.read(key: storageKey);
+
+  /// Stores an API key of the user; null removes it
+  static Future<void> storeApiKey(String storageKey, String? value) =>
+      _storage.write(key: storageKey, value: value);
+
+  /// Read and deleted messages of services that cannot remember them
+  static Future<(List<String> seen, List<String> deleted)>
+      getGmailMarks() async {
+    final value = await _storage.read(key: AppConfig.gmailMarksKey);
+    if (value == null) return (const <String>[], const <String>[]);
+    final data = json.decode(value) as Map<String, dynamic>;
+    return (
+      List<String>.from(data['seen'] as List),
+      List<String>.from(data['deleted'] as List),
+    );
+  }
+
+  static Future<void> storeGmailMarks(
+    Set<String> seen,
+    Set<String> deleted,
+  ) =>
+      _storage.write(
+        key: AppConfig.gmailMarksKey,
+        value: json.encode({
+          'seen': seen.toList(),
+          'deleted': deleted.toList(),
+        }),
+      );
+
   static Future<void> storeSavedMessages(List<Message> messages) =>
       _storage.write(
         key: AppConfig.savedMessagesKey,

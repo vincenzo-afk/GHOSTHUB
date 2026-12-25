@@ -4,15 +4,16 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 import 'dart:async' as _i6;
-import 'dart:typed_data' as _i9;
+import 'dart:typed_data' as _i10;
 
 import 'package:ghosthub/models/account.dart' as _i3;
-import 'package:ghosthub/models/domain.dart' as _i7;
+import 'package:ghosthub/models/domain.dart' as _i8;
 import 'package:ghosthub/models/mail_session.dart' as _i2;
 import 'package:ghosthub/models/message.dart' as _i4;
 import 'package:ghosthub/services/api_client.dart' as _i5;
+import 'package:ghosthub/utils/gmail_variations.dart' as _i7;
 import 'package:mockito/mockito.dart' as _i1;
-import 'package:mockito/src/dummies.dart' as _i8;
+import 'package:mockito/src/dummies.dart' as _i9;
 
 // ignore_for_file: type=lint
 // ignore_for_file: avoid_redundant_argument_values
@@ -65,6 +66,19 @@ class MockApiClient extends _i1.Mock implements _i5.ApiClient {
   );
 
   @override
+  _i6.Future<_i2.MailSession> createGmailInbox(_i7.GmailStyle? style) =>
+      (super.noSuchMethod(
+            Invocation.method(#createGmailInbox, [style]),
+            returnValue: _i6.Future<_i2.MailSession>.value(
+              _FakeMailSession_0(
+                this,
+                Invocation.method(#createGmailInbox, [style]),
+              ),
+            ),
+          )
+          as _i6.Future<_i2.MailSession>);
+
+  @override
   _i6.Future<_i2.MailSession> createInbox({String? username}) =>
       (super.noSuchMethod(
             Invocation.method(#createInbox, [], {#username: username}),
@@ -78,12 +92,12 @@ class MockApiClient extends _i1.Mock implements _i5.ApiClient {
           as _i6.Future<_i2.MailSession>);
 
   @override
-  _i6.Future<List<_i7.Domain>> getDomains() =>
+  _i6.Future<List<_i8.Domain>> getDomains() =>
       (super.noSuchMethod(
             Invocation.method(#getDomains, []),
-            returnValue: _i6.Future<List<_i7.Domain>>.value(<_i7.Domain>[]),
+            returnValue: _i6.Future<List<_i8.Domain>>.value(<_i8.Domain>[]),
           )
-          as _i6.Future<List<_i7.Domain>>);
+          as _i6.Future<List<_i8.Domain>>);
 
   @override
   _i6.Future<_i3.Account> createAccount(String? address, String? password) =>
@@ -103,7 +117,7 @@ class MockApiClient extends _i1.Mock implements _i5.ApiClient {
       (super.noSuchMethod(
             Invocation.method(#authenticate, [address, password]),
             returnValue: _i6.Future<String>.value(
-              _i8.dummyValue<String>(
+              _i9.dummyValue<String>(
                 this,
                 Invocation.method(#authenticate, [address, password]),
               ),
@@ -156,14 +170,14 @@ class MockApiClient extends _i1.Mock implements _i5.ApiClient {
           as _i6.Future<void>);
 
   @override
-  _i6.Future<_i9.Uint8List> downloadAttachment(
+  _i6.Future<_i10.Uint8List> downloadAttachment(
     _i4.MessageAttachment? attachment,
   ) =>
       (super.noSuchMethod(
             Invocation.method(#downloadAttachment, [attachment]),
-            returnValue: _i6.Future<_i9.Uint8List>.value(_i9.Uint8List(0)),
+            returnValue: _i6.Future<_i10.Uint8List>.value(_i10.Uint8List(0)),
           )
-          as _i6.Future<_i9.Uint8List>);
+          as _i6.Future<_i10.Uint8List>);
 
   @override
   _i6.Future<void> deleteInbox(_i2.MailSession? session) =>
@@ -179,7 +193,7 @@ class MockApiClient extends _i1.Mock implements _i5.ApiClient {
       (super.noSuchMethod(
             Invocation.method(#generateRandomEmail, []),
             returnValue: _i6.Future<String>.value(
-              _i8.dummyValue<String>(
+              _i9.dummyValue<String>(
                 this,
                 Invocation.method(#generateRandomEmail, []),
               ),
@@ -191,7 +205,7 @@ class MockApiClient extends _i1.Mock implements _i5.ApiClient {
   String generateRandomPassword() =>
       (super.noSuchMethod(
             Invocation.method(#generateRandomPassword, []),
-            returnValue: _i8.dummyValue<String>(
+            returnValue: _i9.dummyValue<String>(
               this,
               Invocation.method(#generateRandomPassword, []),
             ),

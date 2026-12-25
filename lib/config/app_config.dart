@@ -3,6 +3,8 @@ class AppConfig {
   static const String baseUrl = 'https://api.mail.tm';
   static const String fallbackBaseUrl = 'https://api.guerrillamail.com/ajax.php';
 
+  static const String gmailHost = 'gmailnator.p.rapidapi.com';
+
   /// GitHub repository whose releases feed the in-app updater.
   static const String updateRepository = 'vincenzo-afk/GHOSTHUB';
   static const String updateAssetName = 'GhostHub.apk';
@@ -36,6 +38,8 @@ class AppConfig {
   static const String textScaleKey = 'message_text_scale';
   static const String savedMessagesKey = 'saved_messages';
   static const String blockedSendersKey = 'blocked_senders';
+  static const String gmailKeyKey = 'gmail_api_key';
+  static const String gmailMarksKey = 'gmail_marks';
 
   static const double minTextScale = 0.8;
   static const double maxTextScale = 1.8;

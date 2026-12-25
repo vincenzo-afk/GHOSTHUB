@@ -7,6 +7,7 @@ import '../models/account.dart';
 import '../models/mail_session.dart';
 import '../services/api_client.dart';
 import '../services/storage_service.dart';
+import '../utils/gmail_variations.dart';
 
 class AccountState {
   static const _unset = Object();
@@ -58,7 +59,14 @@ class AccountNotifier extends StateNotifier<AccountState> {
   AccountNotifier(this._apiClient) : super(const AccountState());
 
   /// Creates an inbox and makes it the active one.
-  Future<bool> createAccount({String? username}) async {
+  Future<bool> createAccount({String? username}) =>
+      _create(() => _apiClient.createInbox(username: username));
+
+  /// Creates a temporary Gmail address and makes it the active inbox.
+  Future<bool> createGmail(GmailStyle style) =>
+      _create(() => _apiClient.createGmailInbox(style));
+
+  Future<bool> _create(Future<MailSession> Function() request) async {
     if (state.isLoading) return false;
     if (state.inboxes.length >= AppConfig.maxInboxes) {
       state = state.copyWith(
@@ -70,7 +78,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
 
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final session = await _apiClient.createInbox(username: username);
+      final session = await request();
       if (!mounted) return false;
       _activate(session, [
         session,

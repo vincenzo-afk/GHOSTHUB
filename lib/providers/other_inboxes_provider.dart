@@ -51,7 +51,8 @@ class OtherInboxesNotifier extends StateNotifier<Map<String, int>> {
     final account = _ref.read(accountProvider);
     return [
       for (final inbox in account.inboxes)
-        if (inbox.id != account.account?.id) inbox.id,
+        if (inbox.id != account.account?.id && !inbox.isCheckedManually)
+          inbox.id,
     ];
   }
 

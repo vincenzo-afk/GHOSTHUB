@@ -1,7 +1,7 @@
 import 'account.dart';
 
 /// The service that receives mail for an inbox.
-enum MailProvider { primary, fallback }
+enum MailProvider { primary, fallback, gmail }
 
 /// An inbox together with the credentials needed to read it.
 class MailSession {
@@ -35,10 +35,15 @@ class MailSession {
   /// The fallback service only keeps messages for an hour.
   bool get isShortLived => provider == MailProvider.fallback;
 
+  bool get isGmail => provider == MailProvider.gmail;
+
+  /// Whether mail is only checked when the user asks for it, because the
+  /// service limits the number of requests per day.
+  bool get isCheckedManually => isGmail;
+
   factory MailSession.fromJson(Map<String, dynamic> json) => MailSession(
-        provider: json['provider'] == MailProvider.fallback.name
-            ? MailProvider.fallback
-            : MailProvider.primary,
+        provider: MailProvider.values.asNameMap()[json['provider']] ??
+            MailProvider.primary,
         account: Account.fromJson(
           Map<String, dynamic>.from(json['account'] as Map),
         ),

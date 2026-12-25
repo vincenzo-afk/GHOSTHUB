@@ -12,7 +12,9 @@ import '../models/domain.dart';
 import '../models/mail_session.dart';
 import '../models/message.dart';
 import 'api_exception.dart';
+import '../utils/gmail_variations.dart';
 import 'fallback_mail_client.dart';
+import 'gmail_client.dart';
 
 export 'api_exception.dart';
 
@@ -28,6 +30,7 @@ class ApiClient {
   final http.Client _httpClient;
   final String _baseUrl;
   final FallbackMailClient _fallback;
+  final GmailClient _gmail;
   final Random _random = Random.secure();
 
   MailSession? _session;
@@ -40,7 +43,8 @@ class ApiClient {
       : this._(httpClient ?? http.Client(), baseUrl ?? AppConfig.baseUrl);
 
   ApiClient._(this._httpClient, this._baseUrl)
-      : _fallback = FallbackMailClient(_httpClient);
+      : _fallback = FallbackMailClient(_httpClient),
+        _gmail = GmailClient(_httpClient);
 
   /// Selects the inbox that message requests operate on.
   void useSession(MailSession? session) {
@@ -56,6 +60,13 @@ class ApiClient {
 
   MailSession? get _fallbackSession =>
       _session?.provider == MailProvider.fallback ? _session : null;
+
+  MailSession? get _gmailSession =>
+      _session?.provider == MailProvider.gmail ? _session : null;
+
+  /// Creates a temporary Gmail address with the user's own API key.
+  Future<MailSession> createGmailInbox(GmailStyle style) =>
+      _gmail.createInbox(style);
 
   /// Creates an inbox, optionally with a chosen [username].
   Future<MailSession> createInbox({String? username}) async {
@@ -149,6 +160,8 @@ class ApiClient {
   Future<List<Message>> getMessages() async {
     final fallback = _fallbackSession;
     if (fallback != null) return _fallback.getMessages(fallback);
+    final gmail = _gmailSession;
+    if (gmail != null) return _gmail.getMessages(gmail);
 
     final messages = <String, Message>{};
     for (var page = 1; page <= _maxPages; page++) {
@@ -170,6 +183,7 @@ class ApiClient {
     if (inbox.provider == MailProvider.fallback) {
       return _fallback.getMessages(inbox);
     }
+    if (inbox.provider == MailProvider.gmail) return _gmail.getMessages(inbox);
     final response =
         await _authorized('GET', '/messages?page=1', inbox: inbox);
     return [
@@ -183,6 +197,8 @@ class ApiClient {
   Future<Message> getMessage(String messageId) async {
     final fallback = _fallbackSession;
     if (fallback != null) return _fallback.getMessage(fallback, messageId);
+    final gmail = _gmailSession;
+    if (gmail != null) return _gmail.getMessage(gmail, messageId);
 
     final response = await _authorized('GET', '/messages/$messageId');
     return Message.fromJson(_object(_decode(response)));
@@ -192,6 +208,8 @@ class ApiClient {
   Future<void> markMessageAsSeen(String messageId) async {
     // The fallback service does this itself when a message is fetched.
     if (_fallbackSession != null) return;
+    final gmail = _gmailSession;
+    if (gmail != null) return _gmail.markMessageAsSeen(gmail, messageId);
     await _authorized(
       'PATCH',
       '/messages/$messageId',
@@ -203,6 +221,8 @@ class ApiClient {
   Future<void> deleteMessage(String messageId) async {
     final fallback = _fallbackSession;
     if (fallback != null) return _fallback.deleteMessage(fallback, messageId);
+    final gmail = _gmailSession;
+    if (gmail != null) return _gmail.deleteMessage(gmail, messageId);
     try {
       await _authorized('DELETE', '/messages/$messageId');
     } on ApiException catch (e) {
@@ -227,6 +247,9 @@ class ApiClient {
   Future<void> deleteInbox(MailSession session) async {
     if (session.provider == MailProvider.fallback) {
       return _fallback.deleteInbox(session);
+    }
+    if (session.provider == MailProvider.gmail) {
+      return _gmail.deleteInbox(session);
     }
     try {
       await _authorized('DELETE', '/accounts/${session.id}', inbox: session);
