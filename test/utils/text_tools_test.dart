@@ -54,6 +54,51 @@ void main() {
     });
   });
 
+  group('findConfirmLink', () {
+    String? find(String html, [String text = '']) =>
+        findConfirmLink(html: html, text: text)?.toString();
+
+    test('goes by what a link says', () {
+      expect(
+        find('<a href="https://a.example/">Home</a>'
+            '<a class="b" href="https://t.example/c/9?a=1&amp;b=2" id="x">'
+            '<b>Verify</b> your email</a>'),
+        'https://t.example/c/9?a=1&b=2',
+      );
+    });
+
+    test('goes by the address in plain text', () {
+      expect(
+        find('', 'Open https://a.example/verify-email?token=abc to finish.'),
+        'https://a.example/verify-email?token=abc',
+      );
+    });
+
+    test('ignores other links', () {
+      expect(
+        find('<a href="https://a.example/u">Confirm unsubscribe</a>'
+            '<a href="https://a.example/unsubscribe/confirm">Leave</a>'
+            '<a href="javascript:x()">Verify</a>'
+            '<a href="https://a.example/shop">Shop now</a>'),
+        isNull,
+      );
+    });
+  });
+
+  group('withoutTracking', () {
+    const cases = {
+      'https://a.example/p?utm_source=x&utm_medium=y': 'https://a.example/p',
+      'https://a.example/p?id=1&fbclid=z&t=a%2Bb#top':
+          'https://a.example/p?id=1&t=a%2Bb#top',
+      'https://a.example/verify?token=a==&email=x%40y.z':
+          'https://a.example/verify?token=a==&email=x%40y.z',
+      'https://a.example/p': 'https://a.example/p',
+    };
+    cases.forEach((link, clean) {
+      test(link, () => expect('${withoutTracking(Uri.parse(link))}', clean));
+    });
+  });
+
   test('decodeEntities leaves unknown and invalid entities alone', () {
     expect(decodeEntities('&bogus; &#xD800; &#0;'), '&bogus; &#xD800; &#0;');
   });

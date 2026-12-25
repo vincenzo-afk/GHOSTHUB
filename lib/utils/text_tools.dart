@@ -92,6 +92,77 @@ List<Uri> extractLinks({required String html, required String text}) {
   }.toList();
 }
 
+final _anchors = RegExp(
+  r'''<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>(.*?)</a\s*>''',
+  caseSensitive: false,
+  dotAll: true,
+);
+final _confirmWords = RegExp(
+  r'\b(?:confirm|verify|activate|validate)\b',
+  caseSensitive: false,
+);
+final _confirmPath = RegExp(
+  r'(?:confirm|verif(?:y|ication)|activat(?:e|ion)|validate)',
+  caseSensitive: false,
+);
+final _unwantedLink = RegExp(
+  r'unsubscribe|opt[-_ ]?out|preferences|privacy|report|cancel',
+  caseSensitive: false,
+);
+
+/// Finds the link that confirms an address or activates an account.
+Uri? findConfirmLink({required String html, required String text}) {
+  bool isWanted(String value) => !_unwantedLink.hasMatch(value);
+
+  // What a link says is a better sign than its address, which is often only
+  // a redirect.
+  for (final match in _anchors.allMatches(html)) {
+    final label = singleLine(htmlToText(match[3]!));
+    final href = decodeEntities(match[1] ?? match[2]!).trim();
+    final uri = Uri.tryParse(href);
+    if (uri != null &&
+        uri.host.isNotEmpty &&
+        (uri.isScheme('https') || uri.isScheme('http')) &&
+        label.length <= 60 &&
+        !label.contains('://') &&
+        _confirmWords.hasMatch(label) &&
+        isWanted(label) &&
+        isWanted(uri.path)) {
+      return uri;
+    }
+  }
+  for (final uri in extractLinks(html: html, text: text)) {
+    if (_confirmPath.hasMatch(uri.path) && isWanted(uri.path)) return uri;
+  }
+  return null;
+}
+
+final _trackingParameter = RegExp(
+  r'^(?:utm_\w+|mc_[ce]id|_hs(?:enc|mi)|hsctatracking|mkt_tok|fbclid|gclid|'
+  r'dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|igshid|vero_(?:id|conv)|'
+  r'oly_(?:anon|enc)_id|_openstat)$',
+  caseSensitive: false,
+);
+
+/// The same link without the parameters that only identify the reader.
+Uri withoutTracking(Uri uri) {
+  if (!uri.hasQuery) return uri;
+  final parts = uri.query.split('&');
+  final kept = [
+    for (final part in parts)
+      if (!_trackingParameter.hasMatch(part.split('=').first)) part,
+  ];
+  if (kept.length == parts.length) return uri;
+  // Edited as text, so that everything else stays exactly as it was.
+  final link = '$uri';
+  final start = link.indexOf('?');
+  return Uri.parse(
+    '${link.substring(0, start)}'
+    '${kept.isEmpty ? '' : '?${kept.join('&')}'}'
+    '${uri.hasFragment ? '#${uri.fragment}' : ''}',
+  );
+}
+
 /// Collapses whitespace so text fits on a single preview line.
 String singleLine(String input, {int maxLength = 140}) {
   // Only a prefix is inspected, so long bodies stay cheap to preview.
