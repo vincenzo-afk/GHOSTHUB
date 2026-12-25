@@ -240,6 +240,17 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
     }
   }
 
+  /// Deletes every message and reports whether all of them could be deleted.
+  Future<bool> deleteAllMessages() async {
+    final inboxId = _inboxId;
+    // One at a time, to stay within the service's rate limit.
+    for (final message in state.messages.toList()) {
+      if (!mounted || inboxId != _inboxId) return false;
+      if (!await deleteMessage(message.id)) return false;
+    }
+    return true;
+  }
+
   /// Pauses polling while the app is hidden, and catches up when it returns.
   void setForeground(bool inForeground) {
     if (_inForeground == inForeground) return;

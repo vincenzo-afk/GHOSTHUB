@@ -323,6 +323,23 @@ void main() {
       expect(container.read(messagesProvider).messages, hasLength(1));
     });
 
+    test('emptying the inbox stops at the first failure', () async {
+      final notifier = container.read(messagesProvider.notifier);
+      notifier.state = MessagesState(
+        messages: [message('1'), message('2'), message('3')],
+      );
+      when(mockApiClient.deleteMessage(any)).thenAnswer((_) async {});
+      when(mockApiClient.deleteMessage('2'))
+          .thenThrow(const ApiException('Offline'));
+
+      expect(await notifier.deleteAllMessages(), isFalse);
+      expect(
+        container.read(messagesProvider).messages.map((m) => m.id).toSet(),
+        {'2', '3'},
+      );
+      verifyNever(mockApiClient.deleteMessage('3'));
+    });
+
     test('a refresh does not undo local read and delete changes', () async {
       container.read(accountProvider.notifier).state =
           AccountState(account: account('a'));
