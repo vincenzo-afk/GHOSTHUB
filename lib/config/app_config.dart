@@ -10,6 +10,7 @@ class AppConfig {
   static const int defaultPollingInterval = 15; // seconds
   static const int minPollingInterval = 5;
   static const int maxPollingInterval = 300;
+  static const int minOtherInboxesInterval = 60;
   static const int maxInboxes = 10;
   static const int maxSavedMessages = 50;
 
