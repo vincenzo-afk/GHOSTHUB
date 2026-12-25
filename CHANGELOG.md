@@ -3,6 +3,14 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 1.2.0
+
+- Save messages on your device and read them after the inbox has expired
+- Block senders and manage them in the settings
+- Long press messages to delete several or mark them as read
+- Show the oldest messages first
+- Back up your inboxes and restore them on another device
+
 ## 1.1.0
 
 - Fixed the inbox: messages, previews and read status now work correctly
