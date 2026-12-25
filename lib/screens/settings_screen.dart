@@ -6,6 +6,7 @@ import '../providers/account_provider.dart';
 import '../providers/blocked_senders_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/update_provider.dart';
+import '../services/api_exception.dart';
 import '../widgets/ui_helpers.dart';
 import '../widgets/update_card.dart';
 
@@ -73,6 +74,8 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: notifier.setAutoCopy,
           ),
           const _BlockedSendersTile(),
+          const _Heading('Backup'),
+          const _BackupButtons(),
           const _Heading('Updates'),
           const UpdateCard(),
           const _UpdateTile(),
@@ -152,6 +155,118 @@ class _Heading extends StatelessWidget {
               .titleMedium
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
+      );
+}
+
+class _BackupButtons extends ConsumerWidget {
+  const _BackupButtons();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hasInboxes =
+        ref.watch(accountProvider.select((s) => s.inboxes.isNotEmpty));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Move your inboxes to another device or a new install.'),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: hasInboxes ? () => _export(context, ref) : null,
+                child: const Text('Copy backup'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => _import(context, ref),
+                child: const Text('Restore'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _export(BuildContext context, WidgetRef ref) async {
+    final confirmed = await confirm(
+      context,
+      title: 'Copy backup?',
+      message: 'The backup contains the passwords of your inboxes. Anyone who '
+          'gets it can read them. Saved messages are not included.',
+      action: 'Copy',
+    );
+    if (!confirmed || !context.mounted) return;
+    await copyText(
+      context,
+      ref.read(accountProvider.notifier).exportInboxes(),
+      'Backup copied. Paste it somewhere safe.',
+    );
+  }
+
+  Future<void> _import(BuildContext context, WidgetRef ref) async {
+    final backup = await showDialog<String>(
+      context: context,
+      builder: (_) => const _RestoreDialog(),
+    );
+    if (backup == null) return;
+    String result;
+    try {
+      final count =
+          await ref.read(accountProvider.notifier).importInboxes(backup);
+      result = switch (count) {
+        0 => 'You already have these inboxes.',
+        1 => '1 inbox restored',
+        _ => '$count inboxes restored',
+      };
+    } catch (e) {
+      result = describeError(e);
+    }
+    if (context.mounted) showMessage(context, result);
+  }
+}
+
+class _RestoreDialog extends StatefulWidget {
+  const _RestoreDialog();
+
+  @override
+  State<_RestoreDialog> createState() => _RestoreDialogState();
+}
+
+class _RestoreDialogState extends State<_RestoreDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Restore inboxes'),
+        content: TextField(
+          controller: _controller,
+          autofocus: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(hintText: 'Paste your backup here'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, _controller.text),
+            child: const Text('Restore'),
+          ),
+        ],
       );
 }
 
