@@ -188,6 +188,24 @@ async function create(user) {
   }
 }
 
+/** Forgets the address here and ends its session on the server. */
+function forget() {
+  const old = inbox;
+  if (!old || busy || !confirm(`Delete ${old.address} and its messages from this browser?`)) return;
+  inbox = null;
+  messages = [];
+  openId = null;
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch { /* Nothing was saved. */ }
+  renderList();
+  showError();
+  $('panel').hidden = true;
+  $('start').hidden = false;
+  $('create').focus();
+  call({ f: 'forget_me', email_addr: old.address, sid_token: old.token }).catch(() => {});
+}
+
 async function refresh({ silent = false } = {}) {
   if (!inbox || loading) return;
   const target = inbox;
@@ -223,7 +241,7 @@ async function refresh({ silent = false } = {}) {
   } finally {
     loading = false;
     // The inbox changed while this request was running.
-    if (target !== inbox) refresh();
+    if (inbox && target !== inbox) refresh();
   }
 }
 
@@ -354,6 +372,7 @@ async function remove(message) {
 $('create').addEventListener('click', () => create(randomUser()));
 $('new').addEventListener('click', () => create(randomUser()));
 $('copy').addEventListener('click', (event) => copy(inbox.address, event.currentTarget));
+$('forget').addEventListener('click', forget);
 $('refresh').addEventListener('click', () => refresh());
 $('notify').addEventListener('click', async () => {
   await Notification.requestPermission();
