@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
 import '../providers/account_provider.dart';
+import '../providers/blocked_senders_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/update_provider.dart';
 import '../widgets/ui_helpers.dart';
@@ -71,6 +72,7 @@ class SettingsScreen extends ConsumerWidget {
             value: settings.autoCopy,
             onChanged: notifier.setAutoCopy,
           ),
+          const _BlockedSendersTile(),
           const _Heading('Updates'),
           const UpdateCard(),
           const _UpdateTile(),
@@ -151,6 +153,48 @@ class _Heading extends StatelessWidget {
               ?.copyWith(fontWeight: FontWeight.w700),
         ),
       );
+}
+
+class _BlockedSendersTile extends ConsumerWidget {
+  const _BlockedSendersTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final count = ref.watch(blockedSendersProvider.select((s) => s.length));
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Blocked senders'),
+      subtitle: Text(count == 0 ? 'None' : '$count hidden from your inboxes'),
+      trailing: count == 0 ? null : const Icon(Icons.chevron_right),
+      onTap: count == 0 ? null : () => _show(context),
+    );
+  }
+
+  void _show(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Consumer(
+          builder: (_, ref, __) => ListView(
+            shrinkWrap: true,
+            children: [
+              for (final address in ref.watch(blockedSendersProvider))
+                ListTile(
+                  title: Text(address),
+                  trailing: TextButton(
+                    onPressed: () => ref
+                        .read(blockedSendersProvider.notifier)
+                        .unblock(address),
+                    child: const Text('Unblock'),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _UpdateTile extends ConsumerWidget {
