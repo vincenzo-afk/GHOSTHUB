@@ -131,6 +131,66 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('a Gmail address needs a key and is only checked on request', (
+    tester,
+  ) async {
+    when(api.createGmailInbox(any)).thenAnswer(
+      (_) async => MailSession(
+        provider: MailProvider.gmail,
+        account: Account.fromJson({'id': 'g', 'address': 'j.doe@gmail.com'}),
+      ),
+    );
+    await start(tester);
+    await tester.tap(find.text('Gmail generator'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create address'), findsNothing);
+
+    await tester.tap(find.text('Add your API key'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      ' my-key ',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(
+      await const FlutterSecureStorage().read(key: 'gmail_api_key'),
+      'my-key',
+    );
+
+    await tester.tap(find.text('Create address'));
+    await tester.pumpAndSettle();
+    expect(find.text('j.doe@gmail.com'), findsOneWidget);
+    verify(api.getMessages()).called(1);
+    await tester.pump(const Duration(minutes: 5));
+    verifyNever(api.getMessages());
+
+    await tester.tap(find.text('Inbox'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Refresh'));
+    await tester.pumpAndSettle();
+    verify(api.getMessages()).called(1);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('shows variations of the own Gmail address', (tester) async {
+    await start(tester);
+    await tester.tap(find.text('Gmail generator'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'jdoe@gmail.com');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('name+tag@'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show variations'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('jdoe+'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a copied backup can be restored from the settings', (
     tester,
   ) async {

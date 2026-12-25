@@ -10,6 +10,7 @@ import '../providers/messages_provider.dart';
 import '../providers/other_inboxes_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/ui_helpers.dart';
+import 'gmail_screen.dart';
 import '../widgets/update_card.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -147,6 +148,14 @@ class _AddressCard extends ConsumerWidget {
             Text(
               'Messages in this inbox are kept for 1 hour. '
               'Anyone who knows the address can read them.',
+              style: muted,
+            ),
+          ],
+          if (state.activeInbox?.isGmail ?? false) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Refresh the inbox to check for mail. Your plan limits how often '
+              'you can do that per day. Others may be able to read this inbox.',
               style: muted,
             ),
           ],
@@ -366,6 +375,16 @@ class _CreateButtons extends ConsumerWidget {
                   if (name != null) await createInbox(username: name);
                 },
           child: const Text('Choose my own name'),
+        ),
+        TextButton(
+          onPressed: isLoading
+              ? null
+              : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const GmailScreen(),
+                    ),
+                  ),
+          child: const Text('Gmail generator'),
         ),
         TextButton(
           onPressed: () => copyText(

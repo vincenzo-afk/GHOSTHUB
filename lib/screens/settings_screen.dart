@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
 import '../providers/account_provider.dart';
+import '../providers/api_key_provider.dart';
 import '../providers/blocked_senders_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/update_provider.dart';
 import '../services/api_exception.dart';
+import '../widgets/api_key_dialog.dart';
 import '../widgets/ui_helpers.dart';
 import '../widgets/update_card.dart';
 
@@ -74,6 +76,19 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: notifier.setAutoCopy,
           ),
           const _BlockedSendersTile(),
+          const _Heading('API keys'),
+          for (final service in KeyedService.values)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(service.title),
+              subtitle: Text(
+                ref.watch(apiKeyProvider(service)) == null
+                    ? 'Not set up'
+                    : 'Saved on this device',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => editApiKey(context, ref, service),
+            ),
           const _Heading('Backup'),
           const _BackupButtons(),
           const _Heading('Updates'),
