@@ -22,9 +22,9 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 - Verification codes found in messages and copied with one tap
 - Search, sorting, and filters for unread messages and codes
 - Swipe to delete, or long press to select several messages
-- Messages saved on the device stay readable after the inbox has expired
+- Messages saved on the device stay readable and searchable after the inbox has expired
 - Blocked senders hidden from every inbox
-- Automatic checking with an alert for new mail while the app is open
+- Automatic checking with an alert for new mail in any of your inboxes while the app is open
 - Attachment downloads (primary mail service only), sharing, and adjustable text size
 
 **Privacy**

@@ -46,6 +46,8 @@ flowchart TD
 - If nothing changed, the list object is reused so that the screen does not rebuild its rows.
 - The timer stops while the app is in the background.
 
+`OtherInboxesNotifier` counts unread messages in the inboxes that are not open. It checks them one after the other, at most once a minute, and only while the app is visible and automatic checking is on.
+
 List responses contain an excerpt only. The body is requested when a message is opened.
 
 `SavedMessagesNotifier` keeps up to 50 full messages in secure storage, independent of their inbox. `BlockedSendersNotifier` keeps the blocked addresses, and `MessagesNotifier` leaves their messages out of the list.

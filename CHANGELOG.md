@@ -3,6 +3,11 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 1.3.0
+
+- See and be alerted to new mail in your other inboxes without opening them
+- Search saved messages, and swipe to remove one with undo
+
 ## 1.2.0
 
 - Save messages on your device and read them after the inbox has expired
