@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/message.dart';
 import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
+import '../providers/saved_messages_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/api_exception.dart';
 import '../utils/text_tools.dart';
@@ -26,7 +27,14 @@ class MessageDetailScreen extends ConsumerStatefulWidget {
   /// The list entry, shown while the full message loads.
   final Message message;
 
-  const MessageDetailScreen({super.key, required this.message});
+  /// Whether [message] is a saved copy, shown without the mail service.
+  final bool isSavedCopy;
+
+  const MessageDetailScreen({
+    super.key,
+    required this.message,
+    this.isSavedCopy = false,
+  });
 
   @override
   ConsumerState<MessageDetailScreen> createState() =>
@@ -49,7 +57,12 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.isSavedCopy) {
+      _isLoading = false;
+      _hasImages = _message.html.contains(_imageTag);
+    } else {
+      _load();
+    }
   }
 
   Future<void> _load() async {
@@ -75,6 +88,20 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
       _failed = false;
     });
     _load();
+  }
+
+  Future<void> _toggleSaved(bool isSaved) async {
+    final notifier = ref.read(savedMessagesProvider.notifier);
+    try {
+      await (isSaved ? notifier.remove(_message) : notifier.save(_message));
+      if (!mounted) return;
+      showMessage(
+        context,
+        isSaved ? 'Removed from saved messages' : 'Saved on this device',
+      );
+    } catch (e) {
+      if (mounted) showMessage(context, describeError(e));
+    }
   }
 
   Future<void> _delete() async {
@@ -188,15 +215,28 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isSaved = ref.watch(
+      savedMessagesProvider.select(
+        (saved) => saved.any((message) => message.key == _message.key),
+      ),
+    );
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Message'),
+        title: Text(widget.isSavedCopy ? 'Saved message' : 'Message'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete message',
-            onPressed: _delete,
+            icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_border),
+            tooltip: isSaved ? 'Remove from saved' : 'Save message',
+            onPressed:
+                _isLoading || _failed ? null : () => _toggleSaved(isSaved),
           ),
+          if (!widget.isSavedCopy)
+            IconButton(
+              icon: const Icon(Icons.delete_outline),
+              tooltip: 'Delete message',
+              onPressed: _delete,
+            ),
           PopupMenuButton<_MenuAction>(
             onSelected: _onMenu,
             itemBuilder: (_) => [
