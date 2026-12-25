@@ -1,0 +1,116 @@
+name: Release
+
+# Publishes a release when the version in pubspec.yaml has not been released
+# yet. Installed apps find it through the GitHub releases API.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - pubspec.yaml
+      - .github/workflows/release.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Read version
+        id: version
+        run: |
+          version=$(sed -nE 's/^version: *([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' pubspec.yaml)
+          [ -n "$version" ] || { echo "::error::pubspec.yaml has no x.y.z version"; exit 1; }
+          IFS=. read -r major minor patch <<< "$version"
+          if [ "$minor" -gt 99 ] || [ "$patch" -gt 99 ]; then
+            echo "::error::Minor and patch versions must stay below 100"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Android only installs an update with a higher code.
+          echo "code=$((major * 10000 + minor * 100 + patch))" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git ls-remote origin "refs/tags/v$version")" ]; then
+            echo "Version $version is already released."
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Prepare signing key
+        if: steps.version.outputs.needed
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # A release signed with another key could not be installed as an update.
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::The Android signing secrets are missing"; exit 1
+          fi
+          base64 -d <<< "$KEYSTORE" > android/release.jks
+          printf 'storeFile=release.jks\nkeyAlias=ghosthub\nstorePassword=%s\nkeyPassword=%s\n' \
+            "$PASSWORD" "$PASSWORD" > android/key.properties
+
+      - name: Set up Java
+        if: steps.version.outputs.needed
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        if: steps.version.outputs.needed
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          channel: stable
+          flutter-version: '3.29.0'
+          cache: true
+
+      - name: Test
+        if: steps.version.outputs.needed
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter analyze
+          flutter test
+
+      - name: Build APK
+        if: steps.version.outputs.needed
+        run: |
+          flutter build apk --release --build-number=${{ steps.version.outputs.code }}
+          cp build/app/outputs/flutter-apk/app-release.apk GhostHub.apk
+
+      - name: Verify APK
+        if: steps.version.outputs.needed
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs GhostHub.apk | tee certs.txt
+          if grep -q 'CN=Android Debug' certs.txt; then
+            echo "::error::The APK is signed with a debug key"; exit 1
+          fi
+          "$tools/aapt2" dump badging GhostHub.apk > badging.txt
+          head -1 badging.txt
+          grep -q "android.permission.INTERNET" badging.txt
+
+      - name: Publish release
+        if: steps.version.outputs.needed
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '/^## /{on = ($2 == v); next} on' CHANGELOG.md | sed '/./,$!d' > notes.md
+          [ -s notes.md ] || echo "Improvements and fixes." > notes.md
+          gh release create "v$VERSION" GhostHub.apk \
+            --target "$GITHUB_SHA" --title "Ghosthub $VERSION" --notes-file notes.md --latest
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f android/release.jks android/key.properties

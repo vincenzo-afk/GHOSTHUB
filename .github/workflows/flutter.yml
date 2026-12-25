@@ -32,3 +32,33 @@ jobs:
 
       - name: Test
         run: flutter test
+
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.29.0'
+          cache: true
+
+      # Signed with a throwaway debug key; only checks that a release compiles.
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Check permissions
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt2" dump badging build/app/outputs/flutter-apk/app-release.apk > badging.txt
+          grep -q "android.permission.INTERNET" badging.txt
