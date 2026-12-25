@@ -34,6 +34,8 @@ flowchart TD
 - **Primary:** an expired token is renewed once with the stored password, and the request is repeated.
 - **Fallback:** an expired session is created again from the user name.
 
+`exportInboxes` turns the inboxes, including their credentials, into JSON text, and `importInboxes` adds the ones that are missing. A backup that is damaged or would exceed the limit is refused as a whole.
+
 ## Messages
 
 `MessagesNotifier` loads the list, checks for new mail on a timer and keeps opened messages in memory.
@@ -45,6 +47,8 @@ flowchart TD
 - The timer stops while the app is in the background.
 
 List responses contain an excerpt only. The body is requested when a message is opened.
+
+`SavedMessagesNotifier` keeps up to 50 full messages in secure storage, independent of their inbox. `BlockedSendersNotifier` keeps the blocked addresses, and `MessagesNotifier` leaves their messages out of the list.
 
 ## Message safety
 

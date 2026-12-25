@@ -31,4 +31,4 @@ Then open <http://localhost:8000>.
 - The browser talks to the fallback mail service directly. The primary service refuses requests from web pages.
 - The download button points at the latest GitHub release, so it does not work before the first release exists.
 - The page's content security policy lists every host it may contact. Extend it when you add one, for example for analytics.
-- Your visitors' addresses stay in their browsers. If you add analytics or other services, update `privacy.html`.
+- Visitors can return to their last 5 addresses, which stay in their browsers. If you add analytics or other services, update `privacy.html`.

@@ -4,7 +4,11 @@
 
 **An expected message does not arrive.** Most mail takes under a minute. Some websites refuse temporary addresses and send nothing. Create another address and try again.
 
-**Messages disappear.** The mail services delete messages after a while. If the inbox says that messages are kept for 1 hour, copy what you need before then. An open message shows when it expires.
+**Messages disappear.** The mail services delete messages after a while. If the inbox says that messages are kept for 1 hour, save what you need before then with the bookmark button. An open message shows when it expires.
+
+**Messages from one sender are missing.** Check **Blocked senders** in the settings.
+
+**A backup is not accepted.** Paste all of the copied text. If you would exceed 10 inboxes, delete some first. A restored inbox only works while it still exists on the mail service.
 
 **"This inbox no longer exists."** The mail service removed the address. Delete the inbox and create a new one.
 

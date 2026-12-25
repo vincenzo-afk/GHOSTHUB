@@ -20,7 +20,10 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 **Inbox**
 
 - Verification codes found in messages and copied with one tap
-- Search, filters for unread messages and codes, swipe to delete, empty the inbox
+- Search, sorting, and filters for unread messages and codes
+- Swipe to delete, or long press to select several messages
+- Messages saved on the device stay readable after the inbox has expired
+- Blocked senders hidden from every inbox
 - Automatic checking with an alert for new mail while the app is open
 - Attachment downloads (primary mail service only), sharing, and adjustable text size
 
@@ -34,6 +37,12 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 
 - Black and white design, light and dark
 - Updates offered and installed from inside the Android app
+- Backup to move inboxes to another device
+
+**Website**
+
+- The same kind of inbox in the browser, with the last 5 addresses to return to
+- Messages saved as files that load nothing from the internet
 
 ## Install
 
@@ -70,8 +79,8 @@ After changing `ApiClient`, regenerate the test mocks with `dart run build_runne
 lib/
 ├── config/      Defaults and storage keys
 ├── models/      Messages, accounts and saved inboxes
-├── providers/   Riverpod state: inboxes, messages, settings, updates
-├── screens/     Address, inbox, message and settings
+├── providers/   Riverpod state: inboxes, messages, blocked senders, settings, updates
+├── screens/     Address, inbox, message, saved messages and settings
 ├── services/    Mail clients, storage and update lookup
 ├── utils/       Text helpers, including verification code detection
 └── widgets/     Shared UI
