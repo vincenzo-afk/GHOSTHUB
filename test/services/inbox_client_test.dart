@@ -64,6 +64,25 @@ void main() {
     expect(api.authToken, 'new');
   });
 
+  test('deleting another inbox does not affect the current one', () async {
+    final sent = <String>[];
+    final api = ApiClient(
+      httpClient: MockClient((request) async {
+        sent.add('${request.url.path} ${request.headers['Authorization']}');
+        return _json([]);
+      }),
+    )..useSession(session);
+    await api.deleteInbox(
+      MailSession(
+        provider: MailProvider.primary,
+        account: Account.fromJson({'id': 'other', 'address': 'o@example.com'}),
+        token: 'other-token',
+      ),
+    );
+    await api.getMessages();
+    expect(sent, ['/accounts/other Bearer other-token', '/messages Bearer old']);
+  });
+
   test('loads further pages when the first one is full', () async {
     final api = ApiClient(
       httpClient: MockClient((request) async {

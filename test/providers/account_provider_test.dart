@@ -72,7 +72,7 @@ void main() {
       await notifier.createAccount();
     }
     var calls = 0;
-    when(api.deleteInbox()).thenAnswer((_) async {
+    when(api.deleteInbox(any)).thenAnswer((_) async {
       if (++calls == 1) throw const ApiException('Offline');
     });
 
@@ -99,7 +99,7 @@ void main() {
       when(api.createInbox()).thenAnswer((_) async => _session(id));
       await notifier.createAccount();
     }
-    when(api.deleteInbox()).thenAnswer((_) async {});
+    when(api.deleteInbox(any)).thenAnswer((_) async {});
     await notifier.deleteAccount();
     expect(notifier.state.account!.id, 'a');
     await notifier.deleteAccount();

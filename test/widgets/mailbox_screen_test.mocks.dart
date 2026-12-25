@@ -158,9 +158,9 @@ class MockApiClient extends _i1.Mock implements _i5.ApiClient {
           as _i6.Future<_i9.Uint8List>);
 
   @override
-  _i6.Future<void> deleteInbox() =>
+  _i6.Future<void> deleteInbox(_i2.MailSession? session) =>
       (super.noSuchMethod(
-            Invocation.method(#deleteInbox, []),
+            Invocation.method(#deleteInbox, [session]),
             returnValue: _i6.Future<void>.value(),
             returnValueForMissingStub: _i6.Future<void>.value(),
           )

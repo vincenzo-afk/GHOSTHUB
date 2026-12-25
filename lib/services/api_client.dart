@@ -206,35 +206,35 @@ class ApiClient {
     return response.bodyBytes;
   }
 
-  /// Deletes the current inbox on the server
-  Future<void> deleteInbox() async {
-    final session = _session;
-    if (session == null) return;
+  /// Deletes [session] on the server, which need not be the current inbox
+  Future<void> deleteInbox(MailSession session) async {
     if (session.provider == MailProvider.fallback) {
       return _fallback.deleteInbox(session);
     }
     try {
-      await _authorized('DELETE', '/accounts/${session.id}');
+      await _authorized('DELETE', '/accounts/${session.id}', inbox: session);
     } on ApiException catch (e) {
       // An expired token is renewed first, so these mean the inbox is gone.
       if (e.statusCode != 401 && e.statusCode != 404) rethrow;
     }
   }
 
-  /// Sends a request for the current inbox, renewing an expired token once.
+  /// Sends a request for [inbox], by default the current one, renewing an
+  /// expired token once.
   Future<http.Response> _authorized(
     String method,
     String endpoint, {
     String? body,
+    MailSession? inbox,
     Duration timeout = AppConfig.timeoutDuration,
   }) async {
-    final session = _session;
+    final session = inbox ?? _session;
     try {
       return await _makeRequest(
         method,
         endpoint,
         body: body,
-        token: _authToken,
+        token: identical(session, _session) ? _authToken : session?.token,
         timeout: timeout,
       );
     } on ApiException catch (e) {
