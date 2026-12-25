@@ -15,12 +15,16 @@ class AccountState {
   /// Every saved inbox, newest first.
   final List<MailSession> inboxes;
   final bool isLoading;
+
+  /// Whether saved inboxes are still being read at startup.
+  final bool isRestoring;
   final String? error;
 
   const AccountState({
     this.account,
     this.inboxes = const [],
     this.isLoading = false,
+    this.isRestoring = false,
     this.error,
   });
 
@@ -86,7 +90,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
   /// and keeps its inboxes while offline.
   Future<void> loadStoredAccount() async {
     if (state.isLoading) return;
-    state = state.copyWith(isLoading: true, error: null);
+    state = const AccountState(isLoading: true, isRestoring: true);
     try {
       final inboxes = await StorageService.getInboxes();
       final activeId = await StorageService.getActiveInboxId();
@@ -104,8 +108,7 @@ class AccountNotifier extends StateNotifier<AccountState> {
       );
     } catch (_) {
       if (mounted) {
-        state = state.copyWith(
-          isLoading: false,
+        state = const AccountState(
           error: 'Saved inboxes could not be read on this device.',
         );
       }

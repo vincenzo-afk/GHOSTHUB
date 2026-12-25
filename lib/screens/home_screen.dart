@@ -17,6 +17,10 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(accountProvider);
+    if (state.isRestoring) {
+      // Avoids flashing the welcome screen before saved inboxes appear.
+      return Scaffold(appBar: AppBar(title: const Text('Ghosthub')));
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('Ghosthub')),
