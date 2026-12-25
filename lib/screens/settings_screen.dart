@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
+import '../providers/account_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/update_provider.dart';
 import '../widgets/ui_helpers.dart';
@@ -85,9 +86,39 @@ class SettingsScreen extends ConsumerWidget {
             icon: const Icon(Icons.restore),
             label: const Text('Reset settings'),
           ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: ref.watch(
+              accountProvider.select((s) => s.inboxes.isEmpty || s.isLoading),
+            )
+                ? null
+                : () => _deleteInboxes(context, ref),
+            icon: const Icon(Icons.delete_forever_outlined),
+            label: const Text('Delete all inboxes'),
+          ),
         ],
       ),
     );
+  }
+
+  Future<void> _deleteInboxes(BuildContext context, WidgetRef ref) async {
+    final confirmed = await confirm(
+      context,
+      title: 'Delete all inboxes?',
+      message: 'Every address and all their messages are removed for good.',
+      action: 'Delete all',
+    );
+    if (!confirmed) return;
+    final deleted =
+        await ref.read(accountProvider.notifier).deleteAllInboxes();
+    if (context.mounted) {
+      showMessage(
+        context,
+        deleted
+            ? 'All inboxes deleted'
+            : 'Some inboxes could not be deleted. Try again later.',
+      );
+    }
   }
 
   Future<void> _reset(BuildContext context, SettingsNotifier notifier) async {
