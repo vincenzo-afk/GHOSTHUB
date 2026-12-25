@@ -8,7 +8,8 @@ List the commands you ran and their results.
 
 - [ ] `flutter analyze`
 - [ ] `flutter test`
-- [ ] `git diff --check`
+- [ ] `node --check website/app.js` (website changes)
+- [ ] Documentation updated where needed
 
 ## UI or behavior changes
 
