@@ -9,10 +9,18 @@ import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/api_exception.dart';
+import '../utils/text_tools.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/ui_helpers.dart';
 
-enum _MenuAction { copyText, copySender, share, toggleFormat, toggleHeaders }
+enum _MenuAction {
+  copyText,
+  copySender,
+  share,
+  showLinks,
+  toggleFormat,
+  toggleHeaders,
+}
 
 class MessageDetailScreen extends ConsumerStatefulWidget {
   /// The list entry, shown while the full message loads.
@@ -95,11 +103,46 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
         copyText(context, _message.from.address, 'Sender copied');
       case _MenuAction.share:
         _share();
+      case _MenuAction.showLinks:
+        _showLinks();
       case _MenuAction.toggleFormat:
         setState(() => _showHtml = !_showHtml);
       case _MenuAction.toggleHeaders:
         setState(() => _showHeaders = !_showHeaders);
     }
+  }
+
+  void _showLinks() {
+    final links = extractLinks(html: _message.html, text: _message.text);
+    if (links.isEmpty) {
+      showMessage(context, 'This message has no links.');
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final link in links)
+              ListTile(
+                leading: const Icon(Icons.link),
+                title: Text(link.host),
+                subtitle: Text(
+                  '$link',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  openLink(context, '$link');
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _share() async {
@@ -171,6 +214,10 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                   value: _MenuAction.share,
                   child: Text('Share message'),
                 ),
+              const PopupMenuItem(
+                value: _MenuAction.showLinks,
+                child: Text('Show links'),
+              ),
               if (_message.html.isNotEmpty)
                 PopupMenuItem(
                   value: _MenuAction.toggleFormat,
