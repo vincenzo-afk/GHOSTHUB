@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- img-src allows https only for "Show images"; messages carry a stricter policy of their own. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src https://api.guerrillamail.com https://api.github.com; frame-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Ghosthub: temporary email in your browser</title>
+  <meta name="description" content="Get a temporary email address and read its inbox right here. No sign-up. Also available as a free Android app.">
+  <meta property="og:title" content="Ghosthub: temporary email">
+  <meta property="og:description" content="Get a temporary email address and read its inbox right here. No sign-up.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="assets/icon.png" type="image/png">
+  <link rel="apple-touch-icon" href="assets/icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#inbox">Skip to inbox</a>
+
+  <header class="site-header wrap">
+    <a class="brand" href="./"><img src="assets/icon.png" alt="" width="36" height="36">Ghosthub</a>
+    <nav aria-label="Main">
+      <a href="#app">Android app</a>
+      <a href="#questions">Questions</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="wrap hero">
+      <h1>A temporary address for sign&#8209;ups you don't trust.</h1>
+      <p class="lead">Use it once, read the reply here, and keep your real inbox clean.</p>
+    </section>
+
+    <section class="wrap" id="inbox" aria-label="Temporary inbox" tabindex="-1">
+      <noscript><p class="notice">The inbox needs JavaScript. The Android app below works without it.</p></noscript>
+      <p class="notice" id="error" role="alert" hidden></p>
+
+      <div class="start" id="start">
+        <button class="button primary" id="create" type="button">Get an address</button>
+        <button class="button" type="button" data-choose>Choose my own name</button>
+      </div>
+
+      <div class="panel" id="panel" hidden>
+        <div class="address-row">
+          <div class="address-box">
+            <span class="muted">Your temporary address</span>
+            <output class="address" id="address"></output>
+          </div>
+          <div class="actions">
+            <button class="button primary" id="copy" type="button">Copy</button>
+            <button class="button" id="new" type="button">New address</button>
+            <button class="button" type="button" data-choose>Choose name</button>
+          </div>
+        </div>
+        <div class="mail">
+          <div class="list">
+            <div class="list-head">
+              <h2>Inbox <span id="count"></span></h2>
+              <button class="link" id="refresh" type="button">Refresh</button>
+            </div>
+            <ul id="messages"></ul>
+            <p class="empty" id="empty">Waiting for mail. New messages appear here on their own.</p>
+          </div>
+          <article class="reader" id="reader" aria-live="polite" tabindex="-1">
+            <p class="empty">Select a message to read it.</p>
+          </article>
+        </div>
+      </div>
+      <p class="muted small">Messages are kept for 1 hour. Anyone who knows the address can read them, so never use it for anything sensitive.</p>
+      <p class="visually-hidden" id="status" role="status"></p>
+    </section>
+
+    <section class="app" id="app">
+      <div class="wrap app-grid">
+        <div>
+          <h2>The Android app keeps several inboxes at once.</h2>
+          <dl>
+            <dt>Codes, one tap away</dt>
+            <dd>Verification codes are picked out of each message, ready to copy.</dd>
+            <dt>Images blocked</dt>
+            <dd>Senders can't see that you opened a message unless you load its images.</dd>
+            <dt>Up to 10 inboxes</dt>
+            <dd>Switch between addresses, search them, and choose your own names.</dd>
+            <dt>Updates itself</dt>
+            <dd>New versions are offered inside the app and verified before they install.</dd>
+          </dl>
+          <a class="button inverse" id="download" href="https://github.com/vincenzo-afk/GHOSTHUB/releases/latest/download/GhostHub.apk">Download for Android</a>
+          <p class="small" id="release">Free APK. Android may ask you to allow installs from your browser.</p>
+        </div>
+        <div class="shots">
+          <img src="assets/app-inbox.png" width="390" height="800" loading="lazy" alt="Ghosthub inbox on Android with a verification code ready to copy">
+          <img src="assets/app-message.png" width="390" height="800" loading="lazy" alt="An open message in the Ghosthub app with images blocked">
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap questions" id="questions">
+      <h2>Questions</h2>
+      <details>
+        <summary>Who can read my messages?</summary>
+        <p>Anyone who knows or guesses the address. Random addresses are long to make guessing impractical; short names you choose are easier to guess.</p>
+      </details>
+      <details>
+        <summary>What does this site store?</summary>
+        <p>The site has no accounts, cookies or analytics of its own. Your current address is saved in this browser so it survives a reload. Mail is received by an independent disposable mail service, which your browser contacts directly.</p>
+      </details>
+      <details>
+        <summary>Why didn't my message arrive?</summary>
+        <p>Most mail takes under a minute. Some websites refuse temporary addresses and never send anything; there is no way around that from here.</p>
+      </details>
+      <details>
+        <summary>Can I send mail?</summary>
+        <p>No. Ghosthub only receives.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span>Ghosthub</span>
+    <a href="https://github.com/vincenzo-afk/GHOSTHUB">Source code</a>
+    <a href="https://github.com/vincenzo-afk/GHOSTHUB/issues">Report a problem</a>
+  </footer>
+
+  <dialog id="choose" aria-labelledby="choose-title">
+    <form method="dialog" id="choose-form">
+      <h2 id="choose-title">Choose a name</h2>
+      <label for="name">5 to 24 letters and numbers</label>
+      <input id="name" name="name" required minlength="5" maxlength="24" pattern="[A-Za-z0-9]+" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <div class="actions">
+        <button class="button" type="button" id="choose-cancel">Cancel</button>
+        <button class="button primary" type="submit">Create</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
