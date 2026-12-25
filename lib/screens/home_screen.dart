@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../models/mail_session.dart';
@@ -123,6 +124,11 @@ class _AddressCard extends ConsumerWidget {
                 ),
               ),
               IconButton(
+                icon: const Icon(Icons.qr_code, size: 18),
+                tooltip: 'Show QR code',
+                onPressed: () => _showQr(context, address),
+              ),
+              IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 tooltip: 'Label this inbox',
                 onPressed: () => _rename(context, ref),
@@ -192,6 +198,38 @@ class _AddressCard extends ConsumerWidget {
     } catch (_) {
       if (context.mounted) await copyText(context, address, 'Address copied');
     }
+  }
+
+  void _showQr(BuildContext context, String address) {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Scan to use elsewhere'),
+        content: SizedBox(
+          width: 240,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Scanners expect dark modules on white, also in dark mode.
+              QrImageView(
+                data: address,
+                size: 220,
+                backgroundColor: Colors.white,
+                semanticsLabel: 'QR code for $address',
+              ),
+              const SizedBox(height: 12),
+              Text(address, textAlign: TextAlign.center),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _rename(BuildContext context, WidgetRef ref) async {
