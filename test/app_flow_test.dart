@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ghosthub/main.dart';
+import 'package:ghosthub/models/account.dart';
+import 'package:ghosthub/models/mail_session.dart';
+import 'package:ghosthub/models/message.dart';
+import 'package:ghosthub/providers/account_provider.dart';
+import 'package:ghosthub/providers/update_provider.dart';
+import 'package:ghosthub/services/update_service.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:mockito/mockito.dart';
+
+import 'providers/messages_provider_test.mocks.dart';
+
+void main() {
+  late MockApiClient api;
+
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    api = MockApiClient();
+    when(api.createInbox()).thenAnswer(
+      (_) async => MailSession(
+        provider: MailProvider.fallback,
+        account: Account.fromJson({'id': 'a', 'address': 'a@example.com'}),
+      ),
+    );
+    when(api.getMessages()).thenAnswer(
+      (_) async => [
+        Message.fromJson({
+          'id': '1',
+          'from': {'address': 'hi@acme.com', 'name': 'Acme'},
+          'subject': 'Hello',
+          'createdAt': '2023-01-01T12:00:00Z',
+        }),
+      ],
+    );
+  });
+
+  Future<void> start(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiClientProvider.overrideWithValue(api),
+          appVersionProvider.overrideWith((ref) => '1.0.0'),
+          updateServiceProvider.overrideWithValue(
+            UpdateService(
+              httpClient: MockClient(
+                (_) async => http.Response('{"tag_name":"v1.0.0"}', 200),
+              ),
+            ),
+          ),
+        ],
+        child: const GhosthubApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  int tab(WidgetTester tester) =>
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
+
+  testWidgets('back ends a selection before it leaves the inbox', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Generate Email'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Inbox'));
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('Hello'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsNothing);
+    expect(tab(tester), 1);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tab(tester), 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a copied backup can be restored from the settings', (
+    tester,
+  ) async {
+    String? clipboard;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          clipboard = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await start(tester);
+    await tester.tap(find.text('Generate Email'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settings'));
+    await tester.pumpAndSettle();
+
+    final settings = find.byType(Scrollable).last;
+    await tester.scrollUntilVisible(
+      find.text('Copy backup'),
+      200,
+      scrollable: settings,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy backup'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('contains the passwords'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Copy'));
+    await tester.pumpAndSettle();
+    expect(clipboard, contains('a@example.com'));
+
+    Future<void> restore(String text) async {
+      ScaffoldMessenger.of(
+        tester.element(find.byType(NavigationBar)),
+      ).clearSnackBars();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Restore'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        text,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Restore'));
+      await tester.pumpAndSettle();
+    }
+
+    await restore('nonsense');
+    expect(find.text('This is not a Ghosthub backup.'), findsOneWidget);
+    await restore(clipboard!.replaceAll('a@example', 'b@example'));
+    expect(find.text('You already have these inboxes.'), findsOneWidget);
+    await restore(clipboard!.replaceAll('"a"', '"b"'));
+    expect(find.text('1 inbox restored'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+}

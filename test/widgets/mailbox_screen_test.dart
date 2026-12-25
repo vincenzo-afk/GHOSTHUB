@@ -17,8 +17,10 @@ import './mailbox_screen_test.mocks.dart';
 @GenerateMocks([ApiClient])
 void main() {
   late MockApiClient api;
-  final account =
-      Account.fromJson({'id': 'acc-1', 'address': 'test@example.com'});
+  final account = Account.fromJson({
+    'id': 'acc-1',
+    'address': 'test@example.com',
+  });
 
   Message message(
     String id,
@@ -26,16 +28,15 @@ void main() {
     bool seen = false,
     String intro = '',
     String html = '',
-  }) =>
-      Message.fromJson({
-        'id': id,
-        'from': {'address': '$id@example.com', 'name': 'Sender $id'},
-        'subject': subject,
-        'seen': seen,
-        'intro': intro,
-        'html': [if (html.isNotEmpty) html],
-        'createdAt': '2023-01-01T12:00:00Z',
-      });
+  }) => Message.fromJson({
+    'id': id,
+    'from': {'address': '$id@example.com', 'name': 'Sender $id'},
+    'subject': subject,
+    'seen': seen,
+    'intro': intro,
+    'html': [if (html.isNotEmpty) html],
+    'createdAt': '2023-01-01T12:00:00Z',
+  });
 
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
@@ -49,25 +50,26 @@ void main() {
     WidgetTester tester,
     MessagesState state, {
     bool hasAccount = true,
-  }) =>
-      tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            apiClientProvider.overrideWithValue(api),
-            accountProvider.overrideWith(
-              (ref) => AccountNotifier(api)
+  }) => tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        apiClientProvider.overrideWithValue(api),
+        accountProvider.overrideWith(
+          (ref) =>
+              AccountNotifier(api)
                 ..state = AccountState(account: hasAccount ? account : null),
-            ),
-            messagesProvider.overrideWith(
-              (ref) => MessagesNotifier(api, ref)..state = state,
-            ),
-          ],
-          child: MaterialApp(home: MailboxScreen(onCreateInbox: () {})),
         ),
-      );
+        messagesProvider.overrideWith(
+          (ref) => MessagesNotifier(api, ref)..state = state,
+        ),
+      ],
+      child: MaterialApp(home: MailboxScreen(onCreateInbox: () {})),
+    ),
+  );
 
-  testWidgets('shows a loading indicator during the first load',
-      (tester) async {
+  testWidgets('shows a loading indicator during the first load', (
+    tester,
+  ) async {
     await pump(tester, const MessagesState(isLoading: true));
     expect(find.text('Loading messages...'), findsOneWidget);
   });
@@ -92,8 +94,9 @@ void main() {
     expect(find.byIcon(Icons.refresh), findsNothing);
   });
 
-  testWidgets('lists messages with excerpts and copyable codes',
-      (tester) async {
+  testWidgets('lists messages with excerpts and copyable codes', (
+    tester,
+  ) async {
     await pump(
       tester,
       MessagesState(
@@ -144,7 +147,11 @@ void main() {
     await pump(
       tester,
       MessagesState(
-        messages: [message('a', 'One'), message('b', 'Two'), message('c', 'Three')],
+        messages: [
+          message('a', 'One'),
+          message('b', 'Two'),
+          message('c', 'Three'),
+        ],
       ),
     );
     await tester.longPress(find.text('One'));
@@ -152,6 +159,13 @@ void main() {
     await tester.tap(find.text('Two'));
     await tester.pumpAndSettle();
     expect(find.text('2 selected'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'T');
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('One'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Delete selected'));
     await tester.pumpAndSettle();
@@ -163,8 +177,9 @@ void main() {
     verifyNever(api.deleteMessage('c'));
   });
 
-  testWidgets('a saved message stays readable without the mail service',
-      (tester) async {
+  testWidgets('a saved message stays readable without the mail service', (
+    tester,
+  ) async {
     when(api.getMessage('a')).thenAnswer(
       (_) async => message('a', 'Keep me', html: '<p>Full body</p>'),
     );

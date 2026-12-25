@@ -16,10 +16,10 @@ class MailboxScreen extends ConsumerStatefulWidget {
   const MailboxScreen({super.key, this.onCreateInbox});
 
   @override
-  ConsumerState<MailboxScreen> createState() => _MailboxScreenState();
+  ConsumerState<MailboxScreen> createState() => MailboxScreenState();
 }
 
-class _MailboxScreenState extends ConsumerState<MailboxScreen> {
+class MailboxScreenState extends ConsumerState<MailboxScreen> {
   final _search = TextEditingController();
   bool _unreadOnly = false;
   bool _codesOnly = false;
@@ -27,6 +27,13 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
 
   /// Messages picked for a bulk action; not empty while selecting.
   final Set<String> _selected = {};
+
+  /// Ends the selection and reports whether there was one.
+  bool clearSelection() {
+    if (_selected.isEmpty) return false;
+    setState(_selected.clear);
+    return true;
+  }
 
   void _toggle(String id) => setState(() {
     if (!_selected.remove(id)) _selected.add(id);
@@ -140,13 +147,14 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
         _selected.clear();
       });
     });
-    // Messages can disappear while they are selected.
-    _selected.retainAll({for (final message in state.messages) message.id});
+    // Only messages on the screen may be part of a bulk action.
+    final visible = _filter(state.messages);
+    _selected.retainAll({for (final message in visible) message.id});
 
     return Scaffold(
       appBar:
           _selected.isNotEmpty
-              ? _buildSelectionBar(_filter(state.messages))
+              ? _buildSelectionBar(visible)
               : AppBar(
                 title: const Text('Inbox'),
                 actions: [

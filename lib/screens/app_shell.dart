@@ -21,6 +21,7 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   late final AppLifecycleListener _lifecycle;
+  final _mailbox = GlobalKey<MailboxScreenState>();
   int _tab = 0;
 
   @override
@@ -91,22 +92,27 @@ class _AppShellState extends ConsumerState<AppShell> {
     });
 
     Widget inboxIcon(IconData icon) => Badge.count(
-          count: unread,
-          isLabelVisible: unread > 0,
-          child: Icon(icon),
-        );
+      count: unread,
+      isLabelVisible: unread > 0,
+      child: Icon(icon),
+    );
 
     return PopScope(
       canPop: _tab == 0,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _select(0);
+        if (didPop) return;
+        // Back leaves the selection in the inbox before it leaves the inbox.
+        if (_tab == 1 && (_mailbox.currentState?.clearSelection() ?? false)) {
+          return;
+        }
+        _select(0);
       },
       child: Scaffold(
         body: IndexedStack(
           index: _tab,
           children: [
             HomeScreen(onOpenInbox: () => _select(1)),
-            MailboxScreen(onCreateInbox: () => _select(0)),
+            MailboxScreen(key: _mailbox, onCreateInbox: () => _select(0)),
             const SettingsScreen(),
           ],
         ),
