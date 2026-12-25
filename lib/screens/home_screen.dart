@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/mail_session.dart';
 import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
+import '../providers/settings_provider.dart';
 import '../widgets/ui_helpers.dart';
 import '../widgets/update_card.dart';
 
@@ -310,9 +311,19 @@ class _CreateButtons extends ConsumerWidget {
     final isLoading = ref.watch(accountProvider.select((s) => s.isLoading));
     final hasInbox =
         ref.watch(accountProvider.select((s) => s.account != null));
-    final create = isLoading
-        ? null
-        : () => ref.read(accountProvider.notifier).createAccount();
+
+    Future<void> createInbox({String? username}) async {
+      final created = await ref
+          .read(accountProvider.notifier)
+          .createAccount(username: username);
+      if (!created || !context.mounted || !ref.read(settingsProvider).autoCopy) {
+        return;
+      }
+      final address = ref.read(accountProvider).account?.address;
+      if (address != null) await copyText(context, address, 'Address copied');
+    }
+
+    final create = isLoading ? null : createInbox;
     final icon = isLoading
         ? const SizedBox.square(
             dimension: 18,
@@ -343,11 +354,7 @@ class _CreateButtons extends ConsumerWidget {
                     context: context,
                     builder: (_) => const _UsernameDialog(),
                   );
-                  if (name != null) {
-                    await ref
-                        .read(accountProvider.notifier)
-                        .createAccount(username: name);
-                  }
+                  if (name != null) await createInbox(username: name);
                 },
           child: const Text('Choose my own name'),
         ),

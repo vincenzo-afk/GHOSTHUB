@@ -53,6 +53,13 @@ class SettingsScreen extends ConsumerWidget {
             value: settings.loadImages,
             onChanged: notifier.setLoadImages,
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Copy new addresses'),
+            subtitle: const Text('Ready to paste as soon as they are created'),
+            value: settings.autoCopy,
+            onChanged: notifier.setAutoCopy,
+          ),
           const _Heading('Updates'),
           const UpdateCard(),
           const _UpdateTile(),
