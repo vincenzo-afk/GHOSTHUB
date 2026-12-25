@@ -299,7 +299,8 @@ void main() {
       (_) async => message(
         'a',
         'Open me',
-        html: '<p>Full body</p><img src="https://tracker.example/x.png">',
+        html: '<p>Full body</p><img src="https://tracker.example/x.png">'
+            '<a href="https://a.example/c">Confirm your email</a>',
       ),
     );
     await pump(tester, MessagesState(messages: [message('a', 'Open me')]));
@@ -311,6 +312,12 @@ void main() {
     expect(find.text('Show images'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
     verify(api.markMessageAsSeen('a')).called(1);
+
+    await tester.tap(find.text('Confirm at a.example'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open a.example?'), findsOneWidget);
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Delete message'));
     await tester.pumpAndSettle();

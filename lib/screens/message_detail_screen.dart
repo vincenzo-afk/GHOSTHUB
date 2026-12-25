@@ -53,6 +53,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
   bool _showHeaders = false;
   bool _showHtml = true;
   bool _hasImages = false;
+  Uri? _confirmLink;
   late bool _loadImages = ref.read(settingsProvider).loadImages;
   String? _downloadingId;
 
@@ -61,10 +62,15 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     super.initState();
     if (widget.isSavedCopy) {
       _isLoading = false;
-      _hasImages = _message.html.contains(_imageTag);
+      _inspect();
     } else {
       _load();
     }
+  }
+
+  void _inspect() {
+    _hasImages = _message.html.contains(_imageTag);
+    _confirmLink = findConfirmLink(html: _message.html, text: _message.text);
   }
 
   Future<void> _load() async {
@@ -76,7 +82,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
       _failed = message == null;
       if (message != null) {
         _message = message;
-        _hasImages = message.html.contains(_imageTag);
+        _inspect();
       }
     });
     if (message != null && !widget.message.seen) {
@@ -340,6 +346,7 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     final muted = theme.textTheme.bodySmall
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final code = _message.verificationCode;
+    final confirmLink = _confirmLink;
 
     String join(List<MessageAddress> addresses) => addresses.join(', ');
 
@@ -389,6 +396,18 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
             const SizedBox(width: 12),
             CodeButton(code: code),
           ],
+        ),
+      ],
+      if (confirmLink != null) ...[
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () => openLink(context, '$confirmLink'),
+          icon: const Icon(Icons.open_in_new, size: 18),
+          label: Text(
+            'Confirm at ${confirmLink.host}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
       ],
       if (_showHeaders) ...[
