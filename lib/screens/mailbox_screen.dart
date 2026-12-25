@@ -8,6 +8,7 @@ import '../widgets/empty_state_widget.dart';
 import '../widgets/message_list_item.dart';
 import '../widgets/ui_helpers.dart';
 import 'message_detail_screen.dart';
+import 'saved_messages_screen.dart';
 
 class MailboxScreen extends ConsumerStatefulWidget {
   final VoidCallback? onCreateInbox;
@@ -80,6 +81,15 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
       appBar: AppBar(
         title: const Text('Inbox'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.bookmarks_outlined),
+            tooltip: 'Saved messages',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SavedMessagesScreen(),
+              ),
+            ),
+          ),
           if (hasUnread)
             IconButton(
               icon: const Icon(Icons.done_all),

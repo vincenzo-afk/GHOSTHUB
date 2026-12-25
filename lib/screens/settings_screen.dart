@@ -105,7 +105,8 @@ class SettingsScreen extends ConsumerWidget {
     final confirmed = await confirm(
       context,
       title: 'Delete all inboxes?',
-      message: 'Every address and all their messages are removed for good.',
+      message: 'Every address and all their messages are removed for good. '
+          'Messages you saved on this device are kept.',
       action: 'Delete all',
     );
     if (!confirmed) return;

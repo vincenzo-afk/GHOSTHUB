@@ -128,6 +128,34 @@ void main() {
     expect(find.text('No matching messages'), findsOneWidget);
   });
 
+  testWidgets('a saved message stays readable without the mail service',
+      (tester) async {
+    when(api.getMessage('a')).thenAnswer(
+      (_) async => message('a', 'Keep me', html: '<p>Full body</p>'),
+    );
+    await pump(tester, MessagesState(messages: [message('a', 'Keep me')]));
+    await tester.tap(find.text('Keep me'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save message'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    clearInteractions(api);
+
+    await tester.tap(find.byTooltip('Saved messages'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep me'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Full body', findRichText: true), findsWidgets);
+    verifyNever(api.getMessage(any));
+
+    await tester.tap(find.byTooltip('Remove from saved'));
+    await tester.pumpAndSettle();
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('No saved messages'), findsOneWidget);
+  });
+
   testWidgets('empties the inbox after confirmation', (tester) async {
     await pump(
       tester,
