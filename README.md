@@ -17,11 +17,12 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 - Temporary Gmail addresses, with your own [API key](#api-keys)
 - Variations of your own Gmail address that all reach your normal inbox
 - Copy, share or show an address as a QR code, or copy new ones automatically
-- Strong random passwords for sign-ups
+- Made-up sign-up details: name, username, birth date and a strong password
 
 **Inbox**
 
 - Verification codes found in messages and copied with one tap
+- A button for the link that confirms your email address
 - Search, sorting, and filters for unread messages and codes
 - Swipe to delete, or long press to select several messages
 - Messages saved on the device stay readable and searchable after the inbox has expired
@@ -34,11 +35,13 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 - Rent a temporary number and read its SMS in the app, with your own [API key](#api-keys)
 - The highest price is shown and confirmed before you pay
 - Codes copied with one tap, and numbers canceled from the app
+- Your last country and app are remembered for each service
 
 **Privacy**
 
 - Remote images blocked until you allow them
 - Links listed with their real destination and confirmed before they open
+- Tracking parameters removed from links
 - No accounts, advertising or analytics
 
 **App**

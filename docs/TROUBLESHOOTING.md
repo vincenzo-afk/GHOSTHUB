@@ -28,6 +28,8 @@
 
 **Images are missing.** They are blocked until you tap **Show images**. To always load them, turn on **Always load images** in the settings.
 
+**A link opens the wrong page or an error.** Open it again and turn off **Remove tracking** first. A few websites need these parameters.
+
 **The update does not install.**
 
 - Allow Ghosthub to install apps when Android asks, then tap **Update now** again.

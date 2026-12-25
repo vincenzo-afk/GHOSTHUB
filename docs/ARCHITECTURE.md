@@ -70,4 +70,6 @@ Orders are checked every 5 seconds, only while a number waits for an SMS and the
 
 ## Message safety
 
+`findConfirmLink` picks the link that confirms an address, first by its text and then by its path. It opens like every other link: `openLink` shows the full address and waits for the user. `withoutTracking` removes only parameters known to identify the reader and leaves the rest of the link unchanged, because links can be signed. The user can turn this off for each link.
+
 Remote images are left out until the user allows them, and a link shows its full address before it opens. On the website, a message is displayed in a sandboxed frame without scripts and with its own content security policy.
