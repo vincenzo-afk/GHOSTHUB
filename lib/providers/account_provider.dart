@@ -127,6 +127,17 @@ class AccountNotifier extends StateNotifier<AccountState> {
     }
   }
 
+  /// Names an inbox; an empty [label] removes the name.
+  Future<void> renameInbox(String id, String label) async {
+    state = state.copyWith(
+      inboxes: [
+        for (final inbox in state.inboxes)
+          inbox.id == id ? inbox.withLabel(label.trim()) : inbox,
+      ],
+    );
+    await _save();
+  }
+
   /// Deletes the active inbox and activates the next saved one.
   Future<void> deleteAccount() async {
     final account = state.account;

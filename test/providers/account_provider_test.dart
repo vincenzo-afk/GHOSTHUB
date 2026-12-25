@@ -65,6 +65,17 @@ void main() {
     expect(notifier.state.error, 'Offline');
   });
 
+  test('inbox labels survive a restart', () async {
+    final notifier = AccountNotifier(api);
+    when(api.createInbox()).thenAnswer((_) async => _session('a'));
+    await notifier.createAccount();
+    await notifier.renameInbox('a', ' Newsletter ');
+
+    final restarted = AccountNotifier(api);
+    await restarted.loadStoredAccount();
+    expect(restarted.state.activeInbox!.label, 'Newsletter');
+  });
+
   test('deleting activates the next inbox', () async {
     final notifier = AccountNotifier(api);
     for (final id in ['a', 'b']) {
