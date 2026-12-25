@@ -67,3 +67,20 @@ jobs:
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/aapt2" dump badging build/app/outputs/flutter-apk/app-release.apk > badging.txt
           grep -q "android.permission.INTERNET" badging.txt
+
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check script and local links
+        run: |
+          node --check website/app.js
+          cd website
+          for page in *.html; do
+            grep -oE '(href|src)="[^"#:]+"' "$page" | cut -d'"' -f2 | sed 's|^/||' | while read -r link; do
+              case "$link" in ''|./) continue;; esac
+              [ -e "$link" ] || { echo "::error file=website/$page::Missing $link"; exit 1; }
+            done || exit 1
+          done
