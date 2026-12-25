@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../config/app_config.dart';
 import '../models/account.dart';
 import '../models/mail_session.dart';
+import '../models/message.dart';
 
 /// Service for secure storage of inboxes and preferences
 class StorageService {
@@ -64,6 +65,21 @@ class StorageService {
       await _storage.delete(key: key);
     }
     return inboxes;
+  }
+
+  static Future<void> storeSavedMessages(List<Message> messages) =>
+      _storage.write(
+        key: AppConfig.savedMessagesKey,
+        value: json.encode([for (final message in messages) message.toJson()]),
+      );
+
+  static Future<List<Message>> getSavedMessages() async {
+    final value = await _storage.read(key: AppConfig.savedMessagesKey);
+    return [
+      if (value != null)
+        for (final item in json.decode(value) as List)
+          Message.fromJson(item as Map<String, dynamic>),
+    ];
   }
 
   static Future<void> storePollingEnabled(bool enabled) =>

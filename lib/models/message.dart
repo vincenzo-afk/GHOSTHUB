@@ -81,6 +81,28 @@ class Message {
     );
   }
 
+  /// Identifies this message among those of all inboxes.
+  String get key => '$accountId/$id';
+
+  /// The parts needed to show the message again without the mail service.
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'accountId': accountId,
+        'msgid': msgid,
+        'from': from.toJson(),
+        'to': [for (final address in to) address.toJson()],
+        'cc': [for (final address in cc) address.toJson()],
+        'bcc': [for (final address in bcc) address.toJson()],
+        'subject': subject,
+        'seen': seen,
+        'intro': intro,
+        'text': text,
+        'html': html,
+        'size': size,
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
+
   /// Returns this message with a different read state.
   Message withSeen(bool seen) => Message(
         id: id,

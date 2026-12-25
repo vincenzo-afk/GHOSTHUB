@@ -11,6 +11,7 @@ class AppConfig {
   static const int minPollingInterval = 5;
   static const int maxPollingInterval = 300;
   static const int maxInboxes = 10;
+  static const int maxSavedMessages = 50;
 
   static const int maxRetryAttempts = 2;
   static const Duration timeoutDuration = Duration(seconds: 15);
@@ -32,6 +33,8 @@ class AppConfig {
   static const String loadImagesKey = 'load_remote_images';
   static const String autoCopyKey = 'auto_copy_address';
   static const String textScaleKey = 'message_text_scale';
+  static const String savedMessagesKey = 'saved_messages';
+  static const String blockedSendersKey = 'blocked_senders';
 
   static const double minTextScale = 0.8;
   static const double maxTextScale = 1.8;
