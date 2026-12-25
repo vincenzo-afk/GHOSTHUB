@@ -23,6 +23,7 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
   final _search = TextEditingController();
   bool _unreadOnly = false;
   bool _codesOnly = false;
+  bool _oldestFirst = false;
 
   /// Messages picked for a bulk action; not empty while selecting.
   final Set<String> _selected = {};
@@ -230,7 +231,8 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
       }
     }
 
-    final messages = _filter(state.messages);
+    final filtered = _filter(state.messages);
+    final messages = _oldestFirst ? filtered.reversed.toList() : filtered;
     return Column(
       children: [
         if (state.error != null)
@@ -306,6 +308,11 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
                 label: const Text('With code'),
                 selected: _codesOnly,
                 onSelected: (value) => setState(() => _codesOnly = value),
+              ),
+              FilterChip(
+                label: const Text('Oldest first'),
+                selected: _oldestFirst,
+                onSelected: (value) => setState(() => _oldestFirst = value),
               ),
             ],
           ),

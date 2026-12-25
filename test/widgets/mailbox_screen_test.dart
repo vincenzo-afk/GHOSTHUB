@@ -128,6 +128,18 @@ void main() {
     expect(find.text('No matching messages'), findsOneWidget);
   });
 
+  testWidgets('can show the oldest messages first', (tester) async {
+    await pump(
+      tester,
+      MessagesState(messages: [message('a', 'New'), message('b', 'Old')]),
+    );
+    double top(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(top('New'), lessThan(top('Old')));
+    await tester.tap(find.text('Oldest first'));
+    await tester.pumpAndSettle();
+    expect(top('Old'), lessThan(top('New')));
+  });
+
   testWidgets('long press selects several messages to delete', (tester) async {
     await pump(
       tester,
