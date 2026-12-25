@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/message.dart';
 import '../services/api_client.dart';
 import 'account_provider.dart';
+import 'blocked_senders_provider.dart';
 import 'settings_provider.dart';
 
 /// State class for messages management
@@ -92,6 +93,18 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
         if (next != null) loadMessages();
       },
     );
+    _ref.listen<Set<String>>(blockedSendersProvider, (previous, next) {
+      final messages = [
+        for (final message in state.messages)
+          if (!message.isFromAny(next)) message,
+      ];
+      if (messages.length != state.messages.length) {
+        state = state.copyWith(messages: messages);
+      }
+      // Messages of a sender who was unblocked have to be fetched again.
+      final unblocked = previous?.any((a) => !next.contains(a)) ?? false;
+      if (unblocked && _inboxId != null) loadMessages(silent: true);
+    });
     _ref.listen<(bool, int)>(
       settingsProvider.select((s) => (s.pollingEnabled, s.pollingInterval)),
       (_, __) => _startPolling(),
@@ -137,9 +150,10 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
       final loaded = await _apiClient.getMessages();
       if (!mounted || inboxId != _inboxId) return;
 
+      final blocked = _ref.read(blockedSendersProvider);
       final messages = [
         for (final message in loaded)
-          if (!_deletedIds.contains(message.id))
+          if (!_deletedIds.contains(message.id) && !message.isFromAny(blocked))
             _seenIds.contains(message.id) && !message.seen
                 ? message.withSeen(true)
                 : message,

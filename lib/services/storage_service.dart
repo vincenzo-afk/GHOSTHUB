@@ -67,6 +67,19 @@ class StorageService {
     return inboxes;
   }
 
+  static Future<void> storeBlockedSenders(Set<String> addresses) =>
+      _storage.write(
+        key: AppConfig.blockedSendersKey,
+        value: json.encode(addresses.toList()),
+      );
+
+  static Future<Set<String>> getBlockedSenders() async {
+    final value = await _storage.read(key: AppConfig.blockedSendersKey);
+    return value == null
+        ? const {}
+        : {for (final address in json.decode(value) as List) '$address'};
+  }
+
   static Future<void> storeSavedMessages(List<Message> messages) =>
       _storage.write(
         key: AppConfig.savedMessagesKey,

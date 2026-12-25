@@ -81,6 +81,10 @@ class Message {
     );
   }
 
+  /// Whether the sender is one of [addresses], given in lower case.
+  bool isFromAny(Set<String> addresses) =>
+      addresses.contains(from.address.trim().toLowerCase());
+
   /// Identifies this message among those of all inboxes.
   String get key => '$accountId/$id';
 

@@ -8,6 +8,7 @@ import 'package:mockito/annotations.dart';
 
 import 'package:ghosthub/providers/messages_provider.dart';
 import 'package:ghosthub/providers/account_provider.dart';
+import 'package:ghosthub/providers/blocked_senders_provider.dart';
 import 'package:ghosthub/services/api_client.dart';
 import 'package:ghosthub/models/message.dart';
 import 'package:ghosthub/models/account.dart';
@@ -321,6 +322,33 @@ void main() {
 
       expect(await notifier.deleteMessage('msg-1'), isFalse);
       expect(container.read(messagesProvider).messages, hasLength(1));
+    });
+
+    test('blocked senders are hidden until they are unblocked', () async {
+      Message from(String id, String sender) => Message.fromJson({
+            'id': id,
+            'from': {'address': sender},
+          });
+      container.read(accountProvider.notifier).state =
+          AccountState(account: account('a'));
+      when(mockApiClient.getMessages()).thenAnswer(
+        (_) async => [from('1', 'Spam@example.com'), from('2', 'ok@x.com')],
+      );
+      final notifier = container.read(messagesProvider.notifier);
+      final blocked = container.read(blockedSendersProvider.notifier);
+      List<String> ids() => [
+            for (final m in container.read(messagesProvider).messages) m.id,
+          ];
+
+      await notifier.loadMessages();
+      expect(ids(), hasLength(2));
+      await blocked.block('spam@EXAMPLE.com ');
+      expect(ids(), ['2']);
+      await notifier.refresh();
+      expect(ids(), ['2']);
+      await blocked.unblock('spam@example.com');
+      await pumpEventQueue();
+      expect(ids(), hasLength(2));
     });
 
     test('emptying the inbox stops at the first failure', () async {
