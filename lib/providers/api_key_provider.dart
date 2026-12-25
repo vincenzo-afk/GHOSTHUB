@@ -7,19 +7,40 @@ import '../services/storage_service.dart';
 enum KeyedService {
   gmail(
     storageKey: AppConfig.gmailKeyKey,
+    label: 'Gmailnator',
     title: 'Gmail API key',
     help: 'Subscribe to Gmailnator on RapidAPI, which has a free plan, and '
         'paste your X-RapidAPI-Key here.',
     website: 'https://rapidapi.com/johndevz/api/gmailnator',
+  ),
+  smsPool(
+    storageKey: AppConfig.smsPoolKeyKey,
+    label: 'SMSPool',
+    title: 'SMSPool API key',
+    help: 'Create an SMSPool account, add money to its balance, and paste the '
+        'API key from your settings there.',
+    website: 'https://www.smspool.net/my/settings',
+  ),
+  smsCode(
+    storageKey: AppConfig.smsCodeKeyKey,
+    label: 'SMSCode',
+    title: 'SMSCode API key',
+    help: 'Create an SMSCode account, add money to its balance, and paste the '
+        'API token from your account page there.',
+    website: 'https://smscode.gg/account',
   );
 
   final String storageKey;
+
+  /// Name of the service.
+  final String label;
   final String title;
   final String help;
   final String website;
 
   const KeyedService({
     required this.storageKey,
+    required this.label,
     required this.title,
     required this.help,
     required this.website,

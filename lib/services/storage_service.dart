@@ -87,6 +87,20 @@ class StorageService {
   static Future<void> storeApiKey(String storageKey, String? value) =>
       _storage.write(key: storageKey, value: value);
 
+  /// What phone numbers were ordered for, by service and order id
+  static Future<Map<String, String>> getPhoneTitles() async {
+    final value = await _storage.read(key: AppConfig.phoneTitlesKey);
+    return value == null
+        ? const {}
+        : Map<String, String>.from(json.decode(value) as Map);
+  }
+
+  static Future<void> storePhoneTitles(Map<String, String> titles) =>
+      _storage.write(
+        key: AppConfig.phoneTitlesKey,
+        value: json.encode(titles),
+      );
+
   /// Read and deleted messages of services that cannot remember them
   static Future<(List<String> seen, List<String> deleted)>
       getGmailMarks() async {
