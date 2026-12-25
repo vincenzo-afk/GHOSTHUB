@@ -1,28 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'screens/home_screen.dart';
+
+import 'providers/settings_provider.dart';
+import 'screens/app_shell.dart';
+import 'theme.dart';
 
 void main() {
   runApp(const ProviderScope(child: GhosthubApp()));
 }
 
-class GhosthubApp extends StatelessWidget {
+class GhosthubApp extends ConsumerWidget {
   const GhosthubApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp(
       title: 'Ghosthub',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primarySwatch: Colors.indigo,
-        useMaterial3: true,
-        appBarTheme: const AppBarTheme(elevation: 2, centerTitle: true),
-        cardTheme: const CardThemeData(
-          elevation: 2,
-        ),
-      ),
-      home: const HomeScreen(),
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
+      themeMode: ref.watch(settingsProvider.select((s) => s.themeMode)),
+      home: const AppShell(),
     );
   }
 }

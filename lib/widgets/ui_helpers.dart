@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+void showMessage(BuildContext context, String text) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+}
+
+Future<void> copyText(BuildContext context, String text, String done) async {
+  await Clipboard.setData(ClipboardData(text: text));
+  if (context.mounted) showMessage(context, done);
+}
+
+/// Asks before a destructive action. Returns true when confirmed.
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String action,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(action),
+        ),
+      ],
+    ),
+  );
+  return confirmed ?? false;
+}
+
+/// Shows where a link from a message really leads before opening it.
+Future<void> openLink(BuildContext context, String? url) async {
+  final uri = Uri.tryParse(url?.trim() ?? '');
+  if (uri == null || !const {'http', 'https', 'mailto'}.contains(uri.scheme)) {
+    return;
+  }
+  final open = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(uri.host.isEmpty ? 'Open link?' : 'Open ${uri.host}?'),
+      content: SingleChildScrollView(child: SelectableText('$uri')),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: '$uri'));
+            Navigator.pop(context, false);
+          },
+          child: const Text('Copy'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('Open'),
+        ),
+      ],
+    ),
+  );
+  if (open != true) return;
+
+  var opened = false;
+  try {
+    opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    // Reported below.
+  }
+  if (!opened && context.mounted) {
+    showMessage(context, 'No app could open this link.');
+  }
+}
+
+/// Short age such as "5m ago", or the date for older times.
+String formatAge(DateTime date) {
+  final age = DateTime.now().difference(date);
+  if (age.inMinutes < 1) return 'Just now';
+  if (age.inHours < 1) return '${age.inMinutes}m ago';
+  if (age.inDays < 1) return '${age.inHours}h ago';
+  if (age.inDays < 7) return '${age.inDays}d ago';
+  return '${date.year}-${'${date.month}'.padLeft(2, '0')}-'
+      '${'${date.day}'.padLeft(2, '0')}';
+}
+
+String formatSize(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+}
+
+/// Inline error with a dismiss action.
+class ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback onDismiss;
+
+  const ErrorBanner({super.key, required this.message, required this.onDismiss});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.inverseSurface,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+        child: Row(
+          children: [
+            Icon(Icons.error_outline, color: colors.onInverseSurface, size: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(color: colors.onInverseSurface),
+              ),
+            ),
+            TextButton(
+              onPressed: onDismiss,
+              style: TextButton.styleFrom(
+                foregroundColor: colors.onInverseSurface,
+              ),
+              child: const Text('Dismiss'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Outlined button that copies a verification code.
+class CodeButton extends StatelessWidget {
+  final String code;
+
+  const CodeButton({super.key, required this.code});
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: () => copyText(context, code, 'Code $code copied'),
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      icon: const Icon(Icons.copy, size: 16),
+      label: Text(
+        code,
+        semanticsLabel: 'Copy code $code',
+        style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: 2),
+      ),
+    );
+  }
+}

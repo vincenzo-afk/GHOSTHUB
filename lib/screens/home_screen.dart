@@ -1,412 +1,341 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:clipboard/clipboard.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../models/mail_session.dart';
 import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
-import '../providers/settings_provider.dart';
-import 'mailbox_screen.dart';
-import 'settings_screen.dart';
+import '../widgets/ui_helpers.dart';
+import '../widgets/update_card.dart';
 
-class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+class HomeScreen extends ConsumerWidget {
+  final VoidCallback onOpenInbox;
+
+  const HomeScreen({super.key, required this.onOpenInbox});
 
   @override
-  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(accountProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ghosthub')),
+      body: Column(
+        children: [
+          if (state.error != null)
+            ErrorBanner(
+              message: state.error!,
+              onDismiss: ref.read(accountProvider.notifier).clearError,
+            ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const UpdateCard(),
+                if (state.account == null)
+                  const _Welcome()
+                else ...[
+                  _AddressCard(onOpenInbox: onOpenInbox),
+                  const SizedBox(height: 24),
+                  const _InboxList(),
+                ],
+                const SizedBox(height: 24),
+                const _CreateButtons(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
-  @override
-  void initState() {
-    super.initState();
-    // Try to load existing account on startup
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(accountProvider.notifier).loadStoredAccount();
-    });
-  }
+class _Welcome extends StatelessWidget {
+  const _Welcome();
 
   @override
   Widget build(BuildContext context) {
-    final accountState = ref.watch(accountProvider);
-    final unreadCount = ref.watch(unreadCountProvider);
-    final settings = ref.watch(settingsProvider);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.email_outlined),
-            SizedBox(width: 8),
-            Text('Ghosthub'),
-          ],
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const SettingsScreen()),
-              );
-            },
-          ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Main content area
-            Expanded(
-              child: accountState.account == null
-                  ? _buildWelcomeScreen(accountState)
-                  : _buildAccountScreen(accountState, unreadCount, settings),
-            ),
-
-            // Error display
-            if (accountState.error != null)
-              Container(
-                margin: const EdgeInsets.only(top: 16),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.red.shade300),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.error_outline, color: Colors.red.shade700),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        accountState.error!,
-                        style: TextStyle(color: Colors.red.shade700),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        ref.read(accountProvider.notifier).clearError();
-                      },
-                      child: const Text('Dismiss'),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildWelcomeScreen(AccountState accountState) {
-    return Center(
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(
-            Icons.mail_outline,
-            size: 80,
-            color: Theme.of(context).colorScheme.primary,
+            Icons.mark_email_unread_outlined,
+            size: 72,
+            color: theme.colorScheme.primary,
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
           Text(
             'Welcome to Ghosthub',
-            style: Theme.of(context).textTheme.headlineMedium,
+            style: theme.textTheme.headlineMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Text(
-            'Generate a temporary email address to receive messages without revealing your personal email.',
-            style: Theme.of(context).textTheme.bodyLarge,
+            'Get a temporary email address and keep your real one private.',
+            style: theme.textTheme.bodyLarge
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 48),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: accountState.isLoading
-                  ? null
-                  : () => ref.read(accountProvider.notifier).createAccount(),
-              icon: accountState.isLoading
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.add),
-              label: Text(
-                accountState.isLoading ? 'Creating...' : 'Generate Email',
-              ),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddressCard extends ConsumerWidget {
+  final VoidCallback onOpenInbox;
+
+  const _AddressCard({required this.onOpenInbox});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(accountProvider);
+    final unread = ref.watch(unreadCountProvider);
+    final address = state.account!.address;
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        border: Border.all(color: theme.colorScheme.outline),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Your temporary address', style: muted),
+          const SizedBox(height: 8),
+          SelectableText(
+            address,
+            style: theme.textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          if (state.activeInbox?.isShortLived ?? false) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Messages in this inbox are kept for 1 hour. '
+              'Anyone who knows the address can read them.',
+              style: muted,
             ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => copyText(context, address, 'Address copied'),
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: const Text('Copy'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => _share(context, address),
+                  icon: const Icon(Icons.share, size: 18),
+                  label: const Text('Share'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: onOpenInbox,
+            icon: const Icon(Icons.inbox_outlined, size: 18),
+            label: Text(unread == 0 ? 'Open inbox' : 'Open inbox ($unread new)'),
+          ),
+          TextButton.icon(
+            onPressed: state.isLoading ? null : () => _delete(context, ref),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('Delete this inbox'),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildAccountScreen(
-    AccountState accountState,
-    int unreadCount,
-    SettingsState settings,
-  ) {
-    final account = accountState.account!;
+  Future<void> _share(BuildContext context, String address) async {
+    final box = context.findRenderObject() as RenderBox?;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: address,
+          // iPads anchor the share sheet to this rectangle.
+          sharePositionOrigin:
+              box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } catch (_) {
+      if (context.mounted) await copyText(context, address, 'Address copied');
+    }
+  }
+
+  Future<void> _delete(BuildContext context, WidgetRef ref) async {
+    final confirmed = await confirm(
+      context,
+      title: 'Delete inbox?',
+      message: 'The address and all its messages are removed for good.',
+      action: 'Delete',
+    );
+    if (confirmed) await ref.read(accountProvider.notifier).deleteAccount();
+  }
+}
+
+/// Switches between saved inboxes; hidden while there is only one.
+class _InboxList extends ConsumerWidget {
+  const _InboxList();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(accountProvider);
+    if (state.inboxes.length < 2) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'My inboxes',
+          style:
+              theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        ),
+        for (final MailSession inbox in state.inboxes)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            selected: inbox.id == state.account?.id,
+            leading: Icon(
+              inbox.id == state.account?.id
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+            ),
+            title: Text(
+              inbox.address,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () =>
+                ref.read(accountProvider.notifier).selectInbox(inbox.id),
+          ),
+      ],
+    );
+  }
+}
+
+class _CreateButtons extends ConsumerWidget {
+  const _CreateButtons();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isLoading = ref.watch(accountProvider.select((s) => s.isLoading));
+    final hasInbox =
+        ref.watch(accountProvider.select((s) => s.account != null));
+    final create = isLoading
+        ? null
+        : () => ref.read(accountProvider.notifier).createAccount();
+    final icon = isLoading
+        ? const SizedBox.square(
+            dimension: 18,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        : const Icon(Icons.add, size: 18);
+    final label = Text(
+      isLoading
+          ? 'Please wait...'
+          : hasInbox
+              ? 'New random address'
+              : 'Generate Email',
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Email address card
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.email,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Your Temporary Email',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outline.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          account.address,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontFamily: 'monospace'),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: () async {
-                          await FlutterClipboard.copy(account.address);
-                          if (mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Email address copied to clipboard',
-                                ),
-                                duration: Duration(seconds: 2),
-                              ),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.copy),
-                        tooltip: 'Copy email address',
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Storage: ${account.used}/${account.quota} messages',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                    Text(
-                      'Created: ${_formatDate(account.createdAt)}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 24),
-
-        // Actions row
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const MailboxScreen(),
-                    ),
+        if (hasInbox)
+          OutlinedButton.icon(onPressed: create, icon: icon, label: label)
+        else
+          FilledButton.icon(onPressed: create, icon: icon, label: label),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: isLoading
+              ? null
+              : () async {
+                  final name = await showDialog<String>(
+                    context: context,
+                    builder: (_) => const _UsernameDialog(),
                   );
+                  if (name != null) {
+                    await ref
+                        .read(accountProvider.notifier)
+                        .createAccount(username: name);
+                  }
                 },
-                icon: Stack(
-                  children: [
-                    const Icon(Icons.inbox),
-                    if (unreadCount > 0)
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(2),
-                          decoration: BoxDecoration(
-                            color: Colors.red,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          constraints: const BoxConstraints(
-                            minWidth: 12,
-                            minHeight: 12,
-                          ),
-                          child: Text(
-                            unreadCount.toString(),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 8,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                label: Text(
-                  'Mailbox${unreadCount > 0 ? ' ($unreadCount)' : ''}',
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: accountState.isLoading
-                    ? null
-                    : () => _showDeleteConfirmation(context),
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Delete'),
-              ),
-            ),
-          ],
-        ),
-
-        const SizedBox(height: 24),
-
-        // Status indicators
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Status', style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 12),
-                _buildStatusRow(
-                  context,
-                  'Auto-refresh',
-                  settings.pollingEnabled ? 'Enabled' : 'Disabled',
-                  settings.pollingEnabled ? Colors.green : Colors.orange,
-                ),
-                _buildStatusRow(
-                  context,
-                  'Refresh interval',
-                  '${settings.pollingInterval}s',
-                  Colors.blue,
-                ),
-                _buildStatusRow(
-                  context,
-                  'Total messages',
-                  '${account.used}',
-                  Colors.grey,
-                ),
-              ],
-            ),
-          ),
+          child: const Text('Choose my own name'),
         ),
       ],
     );
   }
+}
 
-  Widget _buildStatusRow(
-    BuildContext context,
-    String label,
-    String value,
-    Color color,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.bodyMedium),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: color.withValues(alpha: 0.3)),
-            ),
-            child: Text(
-              value,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+class _UsernameDialog extends StatefulWidget {
+  const _UsernameDialog();
+
+  @override
+  State<_UsernameDialog> createState() => _UsernameDialogState();
+}
+
+class _UsernameDialogState extends State<_UsernameDialog> {
+  final _controller = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
   }
 
-  void _showDeleteConfirmation(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Email Account'),
-        content: const Text(
-          'Are you sure you want to delete this temporary email account? '
-          'This action cannot be undone and all messages will be lost.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              ref.read(accountProvider.notifier).deleteAccount();
-            },
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final difference = now.difference(date);
-
-    if (difference.inMinutes < 1) {
-      return 'Just now';
-    } else if (difference.inHours < 1) {
-      return '${difference.inMinutes}m ago';
-    } else if (difference.inDays < 1) {
-      return '${difference.inHours}h ago';
-    } else {
-      return '${difference.inDays}d ago';
+  void _submit() {
+    if (_formKey.currentState!.validate()) {
+      Navigator.pop(context, _controller.text);
     }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Choose a name'),
+      content: Form(
+        key: _formKey,
+        child: TextFormField(
+          controller: _controller,
+          autofocus: true,
+          autocorrect: false,
+          maxLength: 24,
+          inputFormatters: [
+            TextInputFormatter.withFunction(
+              (_, value) => value.copyWith(text: value.text.toLowerCase()),
+            ),
+            FilteringTextInputFormatter.allow(RegExp('[a-z0-9]')),
+          ],
+          decoration: const InputDecoration(
+            hintText: 'letters and numbers',
+            helperText: 'Hard-to-guess names are more private.',
+          ),
+          validator: (value) =>
+              (value?.length ?? 0) < 5 ? 'Use at least 5 characters.' : null,
+          onFieldSubmitted: (_) => _submit(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Create')),
+      ],
+    );
   }
 }

@@ -1,322 +1,181 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/settings_provider.dart';
-import '../config/app_config.dart';
 
-class SettingsScreen extends ConsumerStatefulWidget {
+import '../config/app_config.dart';
+import '../providers/settings_provider.dart';
+import '../providers/update_provider.dart';
+import '../widgets/ui_helpers.dart';
+import '../widgets/update_card.dart';
+
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  late ValueNotifier<double> _sliderValueNotifier;
-  Timer? _debounceTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    final initialValue = ref.read(settingsProvider).pollingInterval.toDouble();
-    _sliderValueNotifier = ValueNotifier(initialValue);
-  }
-
-  @override
-  void dispose() {
-    _sliderValueNotifier.dispose();
-    _debounceTimer?.cancel();
-    super.dispose();
-  }
-
-  void _handleSliderChange(double value) {
-    _sliderValueNotifier.value = value;
-  }
-
-  void _handleSliderChangeEnd(double value) {
-    _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 500), () {
-      if (mounted) {
-        ref.read(settingsProvider.notifier).setPollingInterval(value.round());
-      }
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    ref.listen<SettingsState>(settingsProvider, (_, next) {
-      if (next.pollingInterval.toDouble() != _sliderValueNotifier.value) {
-        _sliderValueNotifier.value = next.pollingInterval.toDouble();
-      }
-    });
-
+  Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Settings'),
-        actions: [
-          TextButton(
-            onPressed: () => _showResetConfirmation(context, ref),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Auto-refresh settings
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Auto-refresh',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Enable/disable auto-refresh
-                  SwitchListTile(
-                    title: const Text('Enable auto-refresh'),
-                    subtitle: const Text(
-                      'Automatically check for new messages',
-                    ),
-                    value: settings.pollingEnabled,
-                    onChanged: (bool value) {
-                      ref
-                          .read(settingsProvider.notifier)
-                          .setPollingEnabled(value);
-                    },
-                  ),
-
-                  // Refresh interval
-                  if (settings.pollingEnabled) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      'Refresh interval: ${settings.pollingInterval} seconds',
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        overlayShape: SliderComponentShape.noOverlay,
-                        trackShape: const RectangularSliderTrackShape(),
-                        trackHeight: 4.0,
-                        thumbShape: const RoundSliderThumbShape(),
-                        tickMarkShape:
-                            const RoundSliderTickMarkShape(tickMarkRadius: 2.0),
-                      ),
-                      child: ValueListenableBuilder<double>(
-                        valueListenable: _sliderValueNotifier,
-                        builder: (context, sliderValue, _) {
-                          return Slider(
-                            value: sliderValue,
-                            min: 5.0,
-                            max: 300.0,
-                            divisions: 59,
-                            label: '${sliderValue.round()}s',
-                            onChanged: _handleSliderChange,
-                            onChangeEnd: _handleSliderChangeEnd,
-                          );
-                        },
-                      ),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          '5s',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        Text(
-                          '5m',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _getIntervalDescription(settings.pollingInterval),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurface.withValues(alpha: 0.7),
-                          ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+          const _Heading('Appearance'),
+          SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(value: ThemeMode.system, label: Text('System')),
+              ButtonSegment(value: ThemeMode.light, label: Text('White')),
+              ButtonSegment(value: ThemeMode.dark, label: Text('Black')),
+            ],
+            selected: {settings.themeMode},
+            showSelectedIcon: false,
+            onSelectionChanged: (modes) => notifier.setThemeMode(modes.first),
           ),
-
-          const SizedBox(height: 16),
-
-          // App information
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'About',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                  const SizedBox(height: 16),
-                  _buildInfoRow(context, 'App Name', 'Ghosthub'),
-                  _buildInfoRow(context, 'Version', '1.0.0'),
-                  _buildInfoRow(context, 'API Service', 'mail.tm'),
-                  _buildInfoRow(context, 'Base URL', AppConfig.baseUrl),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Ghosthub is a temporary email generator that uses disposable email services to protect your privacy.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.7),
-                        ),
-                  ),
-                ],
-              ),
-            ),
+          const _Heading('Inbox'),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Check for mail automatically'),
+            subtitle: const Text('Pauses while the app is in the background'),
+            value: settings.pollingEnabled,
+            onChanged: notifier.setPollingEnabled,
           ),
-
-          const SizedBox(height: 16),
-
-          // Advanced settings
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Advanced',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  _buildInfoRow(
-                    context,
-                    'Max Retry Attempts',
-                    '${AppConfig.maxRetryAttempts}',
-                  ),
-                  _buildInfoRow(
-                    context,
-                    'Request Timeout',
-                    '${AppConfig.timeoutDuration.inSeconds}s',
-                  ),
-                  _buildInfoRow(
-                    context,
-                    'Initial Backoff',
-                    '${AppConfig.initialBackoff.inSeconds}s',
-                  ),
-                  _buildInfoRow(
-                    context,
-                    'Max Backoff',
-                    '${AppConfig.maxBackoff.inMinutes}m',
-                  ),
-
-
-                ],
-              ),
+          if (settings.pollingEnabled)
+            _IntervalSlider(
+              interval: settings.pollingInterval,
+              onChanged: notifier.setPollingInterval,
             ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Always load images'),
+            subtitle: const Text(
+              'Images can tell senders when you open a message',
+            ),
+            value: settings.loadImages,
+            onChanged: notifier.setLoadImages,
           ),
-
-          const SizedBox(height: 32),
-
-          // Reset button
-          Center(
-            child: OutlinedButton.icon(
-              onPressed: () => _showResetConfirmation(context, ref),
-              icon: const Icon(Icons.restore),
-              label: const Text('Reset to Defaults'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 12,
-                ),
-              ),
-            ),
+          const _Heading('Updates'),
+          const UpdateCard(),
+          const _UpdateTile(),
+          const _Heading('About'),
+          const Text(
+            'Ghosthub gives you temporary email addresses so you can keep '
+            'your real one private. Do not use them for banking, account '
+            'recovery or anything sensitive.',
+          ),
+          const SizedBox(height: 24),
+          OutlinedButton.icon(
+            onPressed: () => _reset(context, notifier),
+            icon: const Icon(Icons.restore),
+            label: const Text('Reset settings'),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(BuildContext context, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              '$label:',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-            ),
-          ),
-          Expanded(
-            child: Text(value, style: Theme.of(context).textTheme.bodyMedium),
-          ),
-        ],
-      ),
+  Future<void> _reset(BuildContext context, SettingsNotifier notifier) async {
+    final confirmed = await confirm(
+      context,
+      title: 'Reset settings?',
+      message: 'Your inboxes and messages are kept.',
+      action: 'Reset',
     );
+    if (!confirmed) return;
+    await notifier.resetToDefaults();
+    if (context.mounted) showMessage(context, 'Settings reset');
   }
+}
 
-  String _getIntervalDescription(int seconds) {
-    if (seconds <= 10) {
-      return 'Very frequent - may consume more battery and data';
-    } else if (seconds <= 30) {
-      return 'Frequent - good for active monitoring';
-    } else if (seconds <= 60) {
-      return 'Moderate - balanced performance and battery';
-    } else if (seconds <= 180) {
-      return 'Relaxed - better battery life';
-    } else {
-      return 'Infrequent - minimal battery impact';
-    }
-  }
+class _Heading extends StatelessWidget {
+  final String text;
 
-  void _showResetConfirmation(BuildContext context, WidgetRef ref) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reset Settings'),
-        content: const Text(
-          'Are you sure you want to reset all settings to their default values? This action cannot be undone.',
+  const _Heading(this.text);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 24, bottom: 12),
+        child: Text(
+          text,
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: FontWeight.w700),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.of(context).pop();
-              await ref.read(settingsProvider.notifier).resetToDefaults();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Settings reset to defaults')),
-                );
-              }
-            },
-            child: const Text('Reset'),
-          ),
-        ],
+      );
+}
+
+class _UpdateTile extends ConsumerWidget {
+  const _UpdateTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final version = ref.watch(appVersionProvider).valueOrNull;
+    final state = ref.watch(updateProvider);
+    final status = switch (state.status) {
+      UpdateStatus.checking => 'Checking...',
+      UpdateStatus.upToDate => 'You have the latest version',
+      // The update card already shows errors about a known update.
+      UpdateStatus.failed when state.update == null => state.error!,
+      _ => null,
+    };
+    final isBusy = state.status == UpdateStatus.checking ||
+        state.status == UpdateStatus.downloading;
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(version == null ? 'Version' : 'Version $version'),
+      subtitle: status == null ? null : Text(status),
+      trailing: TextButton(
+        onPressed:
+            isBusy ? null : () => ref.read(updateProvider.notifier).check(),
+        child: const Text('Check for updates'),
       ),
+    );
+  }
+}
+
+class _IntervalSlider extends StatefulWidget {
+  final int interval;
+  final ValueChanged<int> onChanged;
+
+  const _IntervalSlider({required this.interval, required this.onChanged});
+
+  @override
+  State<_IntervalSlider> createState() => _IntervalSliderState();
+}
+
+class _IntervalSliderState extends State<_IntervalSlider> {
+  /// Position while dragging; the setting changes when the drag ends.
+  double? _dragged;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = _dragged ?? widget.interval.toDouble();
+    final seconds = value.round();
+    final label = seconds < 60
+        ? '$seconds seconds'
+        : seconds % 60 == 0
+            ? '${seconds ~/ 60} min'
+            : '${seconds ~/ 60} min ${seconds % 60} s';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Every $label'),
+        Slider(
+          value: value,
+          min: AppConfig.minPollingInterval.toDouble(),
+          max: AppConfig.maxPollingInterval.toDouble(),
+          divisions:
+              (AppConfig.maxPollingInterval - AppConfig.minPollingInterval) ~/ 5,
+          semanticFormatterCallback: (value) => '${value.round()} seconds',
+          onChanged: (value) => setState(() => _dragged = value),
+          onChangeEnd: (value) {
+            setState(() => _dragged = null);
+            widget.onChanged(value.round());
+          },
+        ),
+      ],
     );
   }
 }

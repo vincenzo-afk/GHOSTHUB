@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../models/message.dart';
+import 'ui_helpers.dart';
 
 class MessageListItem extends StatelessWidget {
   final Message message;
@@ -13,80 +15,86 @@ class MessageListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final unread = !message.seen;
+    final weight = unread ? FontWeight.w700 : FontWeight.w400;
+    final muted =
+        theme.textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant);
+    final code = message.verificationCode;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            CircleAvatar(
+              radius: 20,
+              backgroundColor:
+                  unread ? colors.primary : colors.surfaceContainerHighest,
+              foregroundColor: unread ? colors.onPrimary : colors.onSurface,
+              child: Text(
+                message.senderInitials,
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(
-                    message.seen ? Icons.mail_outline : Icons.mail,
-                    color: message.seen ? Colors.grey : Colors.indigo,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      message.senderName,
-                      style: TextStyle(
-                        fontWeight:
-                            message.seen ? FontWeight.normal : FontWeight.bold,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          message.senderName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall
+                              ?.copyWith(fontWeight: weight),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      if (message.hasAttachments)
+                        Icon(
+                          Icons.attach_file,
+                          size: 14,
+                          color: colors.onSurfaceVariant,
+                          semanticLabel: 'Has attachments',
+                        ),
+                      Text(formatAge(message.createdAt), style: muted),
+                    ],
                   ),
+                  const SizedBox(height: 2),
                   Text(
-                    _formatDate(message.createdAt),
-                    style: Theme.of(context).textTheme.bodySmall,
+                    message.subject,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        theme.textTheme.bodyMedium?.copyWith(fontWeight: weight),
                   ),
+                  if (message.preview.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      message.preview,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                  ],
+                  if (code != null) ...[
+                    const SizedBox(height: 8),
+                    CodeButton(code: code),
+                  ],
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                message.subject,
-                style: TextStyle(
-                  fontWeight:
-                      message.seen ? FontWeight.normal : FontWeight.bold,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                message.preview,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.7),
-                    ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
-  }
-
-  String _formatDate(DateTime date) {
-    final now = DateTime.now();
-    final difference = now.difference(date);
-
-    if (difference.inMinutes < 1) {
-      return 'Just now';
-    } else if (difference.inHours < 1) {
-      return '${difference.inMinutes}m ago';
-    } else if (difference.inDays < 1) {
-      return '${difference.inHours}h ago';
-    } else if (difference.inDays < 7) {
-      return '${difference.inDays}d ago';
-    } else {
-      return '${date.month}/${date.day}/${date.year}';
-    }
   }
 }

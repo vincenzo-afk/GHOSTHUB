@@ -1,432 +1,185 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mockito/mockito.dart';
-import 'package:mockito/annotations.dart';
-import 'package:ghosthub/screens/mailbox_screen.dart';
-import 'package:ghosthub/providers/messages_provider.dart';
-import 'package:ghosthub/services/api_client.dart';
-import 'package:ghosthub/providers/account_provider.dart';
-import 'package:ghosthub/models/message.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:ghosthub/models/account.dart';
+import 'package:ghosthub/models/message.dart';
+import 'package:ghosthub/providers/account_provider.dart';
+import 'package:ghosthub/providers/messages_provider.dart';
+import 'package:ghosthub/screens/mailbox_screen.dart';
+import 'package:ghosthub/screens/message_detail_screen.dart';
+import 'package:ghosthub/services/api_client.dart';
+import 'package:mockito/annotations.dart';
+import 'package:mockito/mockito.dart';
 
 import './mailbox_screen_test.mocks.dart';
 
 @GenerateMocks([ApiClient])
 void main() {
-  group('MailboxScreen Widget Tests', () {
-    late Account mockAccount;
-    late MockApiClient mockApiClient;
+  late MockApiClient api;
+  final account =
+      Account.fromJson({'id': 'acc-1', 'address': 'test@example.com'});
 
-    setUp(() {
-      mockApiClient = MockApiClient();
-      // Setup default behavior for the mock
-      when(mockApiClient.getMessages()).thenAnswer((_) async => []);
-      mockAccount = Account(
-        id: 'acc-1',
-        address: 'test@example.com',
-        quota: 100,
-        used: 2,
-        isDisabled: false,
-        isDeleted: false,
-        createdAt: DateTime.parse('2023-01-01T00:00:00Z'),
-        updatedAt: DateTime.parse('2023-01-01T00:00:00Z'),
-      );
-    });
+  Message message(
+    String id,
+    String subject, {
+    bool seen = false,
+    String intro = '',
+    String html = '',
+  }) =>
+      Message.fromJson({
+        'id': id,
+        'from': {'address': '$id@example.com', 'name': 'Sender $id'},
+        'subject': subject,
+        'seen': seen,
+        'intro': intro,
+        'html': [if (html.isNotEmpty) html],
+        'createdAt': '2023-01-01T12:00:00Z',
+      });
 
-    testWidgets('should display loading indicator when loading messages', (
-      WidgetTester tester,
-    ) async {
-      // Arrange
-      await tester.pumpWidget(
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    api = MockApiClient();
+    when(api.getMessages()).thenAnswer((_) async => []);
+    when(api.markMessageAsSeen(any)).thenAnswer((_) async {});
+    when(api.deleteMessage(any)).thenAnswer((_) async {});
+  });
+
+  Future<void> pump(
+    WidgetTester tester,
+    MessagesState state, {
+    bool hasAccount = true,
+  }) =>
+      tester.pumpWidget(
         ProviderScope(
           overrides: [
+            apiClientProvider.overrideWithValue(api),
             accountProvider.overrideWith(
-              (ref) => AccountNotifier(mockApiClient)
-                ..state = AccountState(account: mockAccount),
+              (ref) => AccountNotifier(api)
+                ..state = AccountState(account: hasAccount ? account : null),
             ),
             messagesProvider.overrideWith(
-              (ref) => MessagesNotifier(mockApiClient, ref)
-                ..state = const MessagesState(isLoading: true),
+              (ref) => MessagesNotifier(api, ref)..state = state,
             ),
           ],
-          child: const MaterialApp(home: MailboxScreen()),
+          child: MaterialApp(home: MailboxScreen(onCreateInbox: () {})),
         ),
       );
 
-      // Assert
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Loading messages...'), findsOneWidget);
-    });
+  testWidgets('shows a loading indicator during the first load',
+      (tester) async {
+    await pump(tester, const MessagesState(isLoading: true));
+    expect(find.text('Loading messages...'), findsOneWidget);
+  });
 
-    testWidgets('should display empty state when no messages', (
-      WidgetTester tester,
-    ) async {
-      // Arrange
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            accountProvider.overrideWith(
-              (ref) => AccountNotifier(mockApiClient)
-                ..state = AccountState(account: mockAccount),
-            ),
-            messagesProvider.overrideWith(
-              (ref) => MessagesNotifier(mockApiClient, ref)
-                ..state = const MessagesState(),
-            ),
-          ],
-          child: const MaterialApp(home: MailboxScreen()),
-        ),
-      );
+  testWidgets('shows the address in an empty inbox', (tester) async {
+    await pump(tester, const MessagesState());
+    expect(find.text('No messages yet'), findsOneWidget);
+    expect(find.textContaining('test@example.com'), findsOneWidget);
+  });
 
-      // Assert
-      expect(find.text('No messages yet'), findsOneWidget);
-      expect(
-        find.text(
-          'Your inbox is empty. Messages will appear here when they arrive.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Refresh'), findsOneWidget);
-    });
+  testWidgets('an empty inbox can be pulled to refresh', (tester) async {
+    await pump(tester, const MessagesState());
+    await tester.drag(find.text('No messages yet'), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    verify(api.getMessages()).called(1);
+  });
 
-    testWidgets('should display error message when account is null', (
-      WidgetTester tester,
-    ) async {
-      // Arrange
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            accountProvider.overrideWith(
-              (ref) => AccountNotifier(mockApiClient)
-                ..state = const AccountState(),
-            ),
-            messagesProvider.overrideWith(
-              (ref) => MessagesNotifier(mockApiClient, ref)
-                ..state = const MessagesState(),
-            ),
-          ],
-          child: const MaterialApp(home: MailboxScreen()),
-        ),
-      );
+  testWidgets('offers to create an address without an inbox', (tester) async {
+    await pump(tester, const MessagesState(), hasAccount: false);
+    expect(find.text('No active inbox'), findsOneWidget);
+    expect(find.text('Create an address'), findsOneWidget);
+    expect(find.byIcon(Icons.refresh), findsNothing);
+  });
 
-      // First pump for initial widget build
-      await tester.pump();
-
-      // Pump a few more times to ensure all widget state updates are processed
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.pump(const Duration(milliseconds: 50));
-
-      // Allow any animations to complete
-      await tester.pumpAndSettle();
-
-      // Assert
-      expect(find.text('No active email account found'), findsOneWidget,
-          reason: 'Should show "No active email account" message when account is null');
-      expect(find.text('Go Back'), findsOneWidget,
-          reason: 'Should show "Go Back" button when account is null');
-      
-      // We expect no messages to be visible when there's no account
-      expect(find.byType(ListView), findsNothing,
-          reason: 'Message list should not be visible when there is no account');
-    });
-
-    testWidgets('should display messages list when messages are available', (
-      WidgetTester tester,
-    ) async {
-      // Arrange
-      final messages = [
-        Message(
-          id: 'msg-1',
-          accountId: 'acc-1',
-          msgid: '<msg1@example.com>',
-          from: const MessageAddress(
-            address: 'sender1@example.com',
-            name: 'Sender One',
-          ),
-          to: const [MessageAddress(address: 'test@example.com')],
-          cc: const [],
-          bcc: const [],
-          subject: 'First Message',
-          seen: false,
-          flagged: false,
-          isDeleted: false,
-          verifications: const [],
-          retention: true,
-          retentionDate: DateTime.parse('2023-12-31T23:59:59Z'),
-          text: 'First message content',
-          html: '<p>First message content</p>',
-          hasAttachments: false,
-          attachments: const [],
-          size: 1024,
-          downloadUrl: 'https://api.mail.tm/messages/msg-1/download',
-          createdAt: DateTime.parse('2023-01-01T12:00:00Z'),
-          updatedAt: DateTime.parse('2023-01-01T12:00:00Z'),
-        ),
-        Message(
-          id: 'msg-2',
-          accountId: 'acc-1',
-          msgid: '<msg2@example.com>',
-          from: const MessageAddress(
-            address: 'sender2@example.com',
-            name: 'Sender Two',
-          ),
-          to: const [MessageAddress(address: 'test@example.com')],
-          cc: const [],
-          bcc: const [],
-          subject: 'Second Message',
-          seen: true,
-          flagged: false,
-          isDeleted: false,
-          verifications: const [],
-          retention: true,
-          retentionDate: DateTime.parse('2023-12-31T23:59:59Z'),
-          text: 'Second message content',
-          html: '<p>Second message content</p>',
-          hasAttachments: true,
-          attachments: const [],
-          size: 2048,
-          downloadUrl: 'https://api.mail.tm/messages/msg-2/download',
-          createdAt: DateTime.parse('2023-01-01T10:00:00Z'),
-          updatedAt: DateTime.parse('2023-01-01T10:00:00Z'),
-        ),
-      ];
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            accountProvider.overrideWith(
-              (ref) => AccountNotifier(mockApiClient)
-                ..state = AccountState(account: mockAccount),
-            ),
-            messagesProvider.overrideWith(
-              (ref) => MessagesNotifier(mockApiClient, ref)
-                ..state = MessagesState(
-                  messages: messages,
-                  lastUpdated: DateTime.now(),
-                ),
-            ),
-          ],
-          child: const MaterialApp(home: MailboxScreen()),
-        ),
-      );
-
-      // Assert
-      expect(find.text('First Message'), findsOneWidget);
-      expect(find.text('Second Message'), findsOneWidget);
-      expect(find.text('Sender One'), findsOneWidget);
-      expect(find.text('Sender Two'), findsOneWidget);
-
-      // The message rows are present inside SmartRefresher.
-      expect(find.text('First message content'), findsOneWidget);
-    });
-
-    testWidgets(
-      'should display error banner when there is an error but messages exist',
-      (WidgetTester tester) async {
-        // Arrange
-        final messages = [
-          Message(
-            id: 'msg-1',
-            accountId: 'acc-1',
-            msgid: '<msg@example.com>',
-            from: const MessageAddress(address: 'sender@example.com'),
-            to: const [MessageAddress(address: 'test@example.com')],
-            cc: const [],
-            bcc: const [],
-            subject: 'Test Message',
-            seen: false,
-            flagged: false,
-            isDeleted: false,
-            verifications: const [],
-            retention: true,
-            retentionDate: DateTime.parse('2023-12-31T23:59:59Z'),
-            text: 'Test content',
-            html: '<p>Test content</p>',
-            hasAttachments: false,
-            attachments: const [],
-            size: 1024,
-            downloadUrl: 'https://api.mail.tm/messages/msg-1/download',
-            createdAt: DateTime.parse('2023-01-01T12:00:00Z'),
-            updatedAt: DateTime.parse('2023-01-01T12:00:00Z'),
-          ),
-        ];
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              accountProvider.overrideWith(
-                (ref) => AccountNotifier(
-                  mockApiClient,
-                )..state = AccountState(account: mockAccount),
-              ),
-              messagesProvider.overrideWith(
-                (ref) => MessagesNotifier(mockApiClient, ref)
-                  ..state = MessagesState(
-                    messages: messages,
-                    error: 'Network error occurred',
-                  ),
-              ),
-            ],
-            child: const MaterialApp(home: MailboxScreen()),
-          ),
-        );
-
-        // Assert
-        expect(find.text('Network error occurred'), findsOneWidget);
-        expect(find.text('Dismiss'), findsOneWidget);
-        expect(
-          find.text('Test Message'),
-          findsOneWidget,
-        ); // Message should still be visible
-      },
+  testWidgets('lists messages with excerpts and copyable codes',
+      (tester) async {
+    await pump(
+      tester,
+      MessagesState(
+        messages: [
+          message('a', 'Sign in', intro: 'Your code is 482913.'),
+          message('b', 'Newsletter', intro: 'Hello', seen: true),
+        ],
+        lastUpdated: DateTime.now(),
+      ),
     );
+    expect(find.text('Sender a'), findsOneWidget);
+    expect(find.text('Newsletter'), findsOneWidget);
+    expect(find.text('Hello'), findsOneWidget);
+    expect(find.text('482913'), findsOneWidget);
+    expect(find.textContaining('Last updated:'), findsOneWidget);
+  });
 
-    testWidgets(
-      'should display error state when error exists and no messages',
-      (WidgetTester tester) async {
-        // Arrange
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              accountProvider.overrideWith(
-                (ref) => AccountNotifier(
-                  mockApiClient,
-                )..state = AccountState(account: mockAccount),
-              ),
-              messagesProvider.overrideWith(
-                (ref) => MessagesNotifier(mockApiClient, ref)
-                  ..state = const MessagesState(
-                    error: 'Failed to load messages',
-                  ),
-              ),
-            ],
-            child: const MaterialApp(home: MailboxScreen()),
-          ),
-        );
-
-        // Assert
-        expect(find.text('Failed to load messages'), findsOneWidget);
-        expect(find.text('Retry'), findsOneWidget);
-        expect(find.byIcon(Icons.error_outline), findsOneWidget);
-      },
+  testWidgets('filters by search text and unread state', (tester) async {
+    await pump(
+      tester,
+      MessagesState(
+        messages: [message('a', 'Invoice'), message('b', 'Hello', seen: true)],
+      ),
     );
+    await tester.tap(find.text('Unread'));
+    await tester.pump();
+    expect(find.text('Invoice'), findsOneWidget);
+    expect(find.text('Hello'), findsNothing);
 
-    testWidgets('should show refresh button in app bar', (
-      WidgetTester tester,
-    ) async {
-      // Arrange
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            accountProvider.overrideWith(
-              (ref) => AccountNotifier(mockApiClient)
-                ..state = AccountState(account: mockAccount),
-            ),
-            messagesProvider.overrideWith(
-              (ref) => MessagesNotifier(mockApiClient, ref)
-                ..state = const MessagesState(),
-            ),
-          ],
-          child: const MaterialApp(home: MailboxScreen()),
-        ),
-      );
+    await tester.enterText(find.byType(TextField), 'nothing like this');
+    await tester.pump();
+    expect(find.text('No matching messages'), findsOneWidget);
+  });
 
-      // Assert
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.byIcon(Icons.refresh),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Mailbox'), findsOneWidget);
-    });
+  testWidgets('keeps messages visible below an error', (tester) async {
+    await pump(
+      tester,
+      MessagesState(messages: [message('a', 'Kept')], error: 'Offline'),
+    );
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Kept'), findsOneWidget);
+    await tester.tap(find.text('Dismiss'));
+    await tester.pump();
+    expect(find.text('Offline'), findsNothing);
+  });
 
-    testWidgets('should display last updated time when available', (
-      WidgetTester tester,
-    ) async {
-      // Arrange
-      final lastUpdated = DateTime.now().subtract(const Duration(minutes: 5));
+  testWidgets('offers a retry when nothing could be loaded', (tester) async {
+    await pump(tester, const MessagesState(error: 'Offline'));
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('No messages yet'), findsOneWidget);
+  });
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            accountProvider.overrideWith(
-              (ref) => AccountNotifier(mockApiClient)
-                ..state = AccountState(account: mockAccount),
-            ),
-            messagesProvider.overrideWith(
-              (ref) => MessagesNotifier(mockApiClient, ref)
-                ..state = MessagesState(
-                  lastUpdated: lastUpdated,
-                ),
-            ),
-          ],
-          child: const MaterialApp(home: MailboxScreen()),
-        ),
-      );
+  testWidgets('swiping deletes a message after confirmation', (tester) async {
+    await pump(tester, MessagesState(messages: [message('a', 'Remove me')]));
+    await tester.drag(find.text('Remove me'), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remove me'), findsNothing);
+    verify(api.deleteMessage('a')).called(1);
+  });
 
-      // Assert
-      expect(find.textContaining('Last updated:'), findsOneWidget);
-    });
+  testWidgets('opens, marks as read and deletes a message', (tester) async {
+    when(api.getMessage('a')).thenAnswer(
+      (_) async => message(
+        'a',
+        'Open me',
+        html: '<p>Full body</p><img src="https://tracker.example/x.png">',
+      ),
+    );
+    await pump(tester, MessagesState(messages: [message('a', 'Open me')]));
+    await tester.tap(find.text('Open me'));
+    await tester.pumpAndSettle();
 
-    testWidgets('should handle message tap correctly', (
-      WidgetTester tester,
-    ) async {
-      // Arrange
-      final messages = [
-        Message(
-          id: 'msg-1',
-          accountId: 'acc-1',
-          msgid: '<msg@example.com>',
-          from: const MessageAddress(
-            address: 'sender@example.com',
-            name: 'Sender',
-          ),
-          to: const [MessageAddress(address: 'test@example.com')],
-          cc: const [],
-          bcc: const [],
-          subject: 'Clickable Message',
-          seen: false,
-          flagged: false,
-          isDeleted: false,
-          verifications: const [],
-          retention: true,
-          retentionDate: DateTime.parse('2023-12-31T23:59:59Z'),
-          text: 'Clickable content',
-          html: '<p>Clickable content</p>',
-          hasAttachments: false,
-          attachments: const [],
-          size: 1024,
-          downloadUrl: 'https://api.mail.tm/messages/msg-1/download',
-          createdAt: DateTime.parse('2023-01-01T12:00:00Z'),
-          updatedAt: DateTime.parse('2023-01-01T12:00:00Z'),
-        ),
-      ];
+    expect(find.byType(MessageDetailScreen), findsOneWidget);
+    expect(find.textContaining('Full body', findRichText: true), findsWidgets);
+    expect(find.text('Show images'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+    verify(api.markMessageAsSeen('a')).called(1);
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            accountProvider.overrideWith(
-              (ref) => AccountNotifier(mockApiClient)
-                ..state = AccountState(account: mockAccount),
-            ),
-            messagesProvider.overrideWith(
-              (ref) => MessagesNotifier(mockApiClient, ref)
-                ..state = MessagesState(messages: messages),
-            ),
-          ],
-          child: const MaterialApp(home: MailboxScreen()),
-        ),
-      );
-
-      // Find the message card and tap it
-      final messageCard = find.textContaining('Clickable Message');
-      expect(messageCard, findsOneWidget);
-
-      // Note: In a real test, you'd want to verify navigation occurs,
-      // but that requires more complex setup with NavigatorObserver
-    });
+    await tester.tap(find.byTooltip('Delete message'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MessageDetailScreen), findsNothing);
+    expect(find.text('No messages yet'), findsOneWidget);
   });
 }

@@ -1,15 +1,24 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_html/flutter_html.dart';
-import 'package:clipboard/clipboard.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import '../providers/messages_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
 import '../models/message.dart';
+import '../providers/account_provider.dart';
+import '../providers/messages_provider.dart';
+import '../providers/settings_provider.dart';
+import '../services/api_exception.dart';
+import '../widgets/empty_state_widget.dart';
+import '../widgets/ui_helpers.dart';
+
+enum _MenuAction { copyText, copySender, toggleFormat, toggleHeaders }
 
 class MessageDetailScreen extends ConsumerStatefulWidget {
-  final String messageId;
+  /// The list entry, shown while the full message loads.
+  final Message message;
 
-  const MessageDetailScreen({super.key, required this.messageId});
+  const MessageDetailScreen({super.key, required this.message});
 
   @override
   ConsumerState<MessageDetailScreen> createState() =>
@@ -17,86 +26,103 @@ class MessageDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
+  static final _imageTag = RegExp(r'<img\b', caseSensitive: false);
+  static final _date = DateFormat("MMM d, y 'at' h:mm a");
+
+  late Message _message = widget.message;
   bool _isLoading = true;
-  Message? _message;
+  bool _failed = false;
   bool _showHeaders = false;
   bool _showHtml = true;
+  bool _hasImages = false;
+  late bool _loadImages = ref.read(settingsProvider).loadImages;
+  String? _downloadingId;
 
   @override
   void initState() {
     super.initState();
-    _loadMessage();
+    _load();
   }
 
-  Future<void> _loadMessage() async {
+  Future<void> _load() async {
+    final notifier = ref.read(messagesProvider.notifier);
+    final message = await notifier.getMessage(widget.message.id);
     if (!mounted) return;
-
     setState(() {
-      _isLoading = true;
-      _message = null;
+      _isLoading = false;
+      _failed = message == null;
+      if (message != null) {
+        _message = message;
+        _hasImages = message.html.contains(_imageTag);
+      }
     });
-
-    try {
-      // Show a cached preview immediately when available, but always request
-      // the detail resource so uncached and truncated messages also work.
-      final cachedMessages = ref.read(messagesProvider).messages;
-      for (final message in cachedMessages) {
-        if (message.id == widget.messageId) {
-          if (mounted) {
-            setState(() => _message = message);
-          }
-          break;
-        }
-      }
-
-      final loadedMessage = await ref
-          .read(messagesProvider.notifier)
-          .getMessage(widget.messageId);
-
-      if (!mounted) return;
-
-      if (loadedMessage == null) {
-        setState(() => _isLoading = false);
-        if (_message == null) {
-          _showError('Failed to load message details.');
-        }
-        return;
-      }
-
-      setState(() {
-        _message = loadedMessage;
-        _isLoading = false;
-      });
-
-      if (!loadedMessage.seen) {
-        await ref
-            .read(messagesProvider.notifier)
-            .markMessageAsSeen(widget.messageId);
-      }
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() => _isLoading = false);
-      if (_message == null) {
-        _showError('Failed to load message: ${e.toString()}');
-      }
+    if (message != null && !widget.message.seen) {
+      await notifier.markMessageAsSeen(message.id);
     }
   }
 
-  void _showError(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        action: SnackBarAction(
-          label: 'Retry',
-          onPressed: () {
-            ScaffoldMessenger.of(context).hideCurrentSnackBar();
-            _loadMessage();
-          },
-        ),
-        duration: const Duration(seconds: 10),
-      ),
+  void _retry() {
+    setState(() {
+      _isLoading = true;
+      _failed = false;
+    });
+    _load();
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await confirm(
+      context,
+      title: 'Delete message?',
+      message: _message.subject,
+      action: 'Delete',
     );
+    if (!confirmed || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final notifier = ref.read(messagesProvider.notifier);
+    Navigator.of(context).pop();
+    if (!await notifier.deleteMessage(_message.id)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('The message could not be deleted.')),
+      );
+    }
+  }
+
+  void _onMenu(_MenuAction action) {
+    switch (action) {
+      case _MenuAction.copyText:
+        copyText(context, _message.plainText, 'Message copied');
+      case _MenuAction.copySender:
+        copyText(context, _message.from.address, 'Sender copied');
+      case _MenuAction.toggleFormat:
+        setState(() => _showHtml = !_showHtml);
+      case _MenuAction.toggleHeaders:
+        setState(() => _showHeaders = !_showHeaders);
+    }
+  }
+
+  Future<void> _download(MessageAttachment attachment) async {
+    if (_downloadingId != null) return;
+    setState(() => _downloadingId = attachment.id);
+    try {
+      final bytes =
+          await ref.read(apiClientProvider).downloadAttachment(attachment);
+      if (!mounted) return;
+      final box = context.findRenderObject()! as RenderBox;
+      // The share sheet lets the user save the file or open it in an app.
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile.fromData(bytes, mimeType: attachment.contentType)],
+          fileNameOverrides: [
+            attachment.filename.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_'),
+          ],
+          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } catch (e) {
+      if (mounted) showMessage(context, describeError(e));
+    } finally {
+      if (mounted) setState(() => _downloadingId = null);
+    }
   }
 
   @override
@@ -105,533 +131,216 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
       appBar: AppBar(
         title: const Text('Message'),
         actions: [
-          if (_message != null) ...[
-            PopupMenuButton<String>(
-              onSelected: _handleMenuAction,
-              itemBuilder: (context) => [
+          IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Delete message',
+            onPressed: _delete,
+          ),
+          PopupMenuButton<_MenuAction>(
+            onSelected: _onMenu,
+            itemBuilder: (_) => [
+              if (_message.plainText.isNotEmpty)
                 const PopupMenuItem(
-                  value: 'copy_subject',
-                  child: Row(
-                    children: [
-                      Icon(Icons.copy),
-                      SizedBox(width: 8),
-                      Text('Copy Subject'),
-                    ],
-                  ),
+                  value: _MenuAction.copyText,
+                  child: Text('Copy message text'),
                 ),
-                const PopupMenuItem(
-                  value: 'copy_sender',
-                  child: Row(
-                    children: [
-                      Icon(Icons.copy),
-                      SizedBox(width: 8),
-                      Text('Copy Sender'),
-                    ],
-                  ),
-                ),
-                const PopupMenuItem(
-                  value: 'copy_content',
-                  child: Row(
-                    children: [
-                      Icon(Icons.copy),
-                      SizedBox(width: 8),
-                      Text('Copy Content'),
-                    ],
-                  ),
-                ),
+              const PopupMenuItem(
+                value: _MenuAction.copySender,
+                child: Text('Copy sender'),
+              ),
+              if (_message.html.isNotEmpty)
                 PopupMenuItem(
-                  value: 'toggle_headers',
-                  child: Row(
-                    children: [
-                      Icon(
-                        _showHeaders ? Icons.visibility_off : Icons.visibility,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(_showHeaders ? 'Hide Headers' : 'Show Headers'),
-                    ],
+                  value: _MenuAction.toggleFormat,
+                  child: Text(
+                    _showHtml ? 'Show as plain text' : 'Show formatted',
                   ),
                 ),
-                if (_message!.html.isNotEmpty)
-                  PopupMenuItem(
-                    value: 'toggle_format',
-                    child: Row(
-                      children: [
-                        Icon(_showHtml ? Icons.code_off : Icons.code),
-                        const SizedBox(width: 8),
-                        Text(_showHtml ? 'Plain Text' : 'HTML'),
-                      ],
-                    ),
-                  ),
-                const PopupMenuItem(
-                  value: 'delete',
-                  child: Row(
-                    children: [
-                      Icon(Icons.delete, color: Colors.red),
-                      SizedBox(width: 8),
-                      Text(
-                        'Delete Message',
-                        style: TextStyle(color: Colors.red),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
+              PopupMenuItem(
+                value: _MenuAction.toggleHeaders,
+                child: Text(_showHeaders ? 'Hide details' : 'Show details'),
+              ),
+            ],
+          ),
         ],
       ),
-      body: _buildBody(),
-    );
-  }
-
-  Widget _buildBody() {
-    if (_isLoading) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Loading message...'),
-          ],
-        ),
-      );
-    }
-
-    if (_message == null) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.error_outline, size: 64, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('Message not found or failed to load'),
-          ],
-        ),
-      );
-    }
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Message header
-          _buildMessageHeader(),
-
-          const SizedBox(height: 24),
-
-          // Headers (if shown)
-          if (_showHeaders) ...[_buildHeaders(), const SizedBox(height: 24)],
-
-          // Attachments (if any)
-          if (_message!.hasAttachments) ...[
-            _buildAttachments(),
-            const SizedBox(height: 24),
-          ],
-
-          // Content format toggle
-          if (_message!.html.isNotEmpty && _message!.text.isNotEmpty)
-            _buildFormatToggle(),
-
-          // Message content
-          _buildMessageContent(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMessageHeader() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Subject
-            Text(
-              _message!.subject.isEmpty ? '(No Subject)' : _message!.subject,
-              style: Theme.of(
-                context,
-              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600),
-            ),
-
+            ..._buildHeader(),
             const SizedBox(height: 16),
+            const Divider(),
+            const SizedBox(height: 16),
+            if (_isLoading)
+              const Padding(
+                padding: EdgeInsets.all(48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (_failed)
+              EmptyStateWidget(
+                icon: Icons.error_outline,
+                title: 'Could not load this message',
+                subtitle: 'It may have expired, or you may be offline.',
+                actionText: 'Retry',
+                onAction: _retry,
+              )
+            else ...[
+              ..._message.attachments.map(_buildAttachment),
+              _buildContent(),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
-            // From
-            Row(
+  List<Widget> _buildHeader() {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final code = _message.verificationCode;
+
+    String join(List<MessageAddress> addresses) => addresses.join(', ');
+
+    return [
+      SelectableText(
+        _message.subject,
+        style:
+            theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+      ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          CircleAvatar(
+            backgroundColor: theme.colorScheme.primary,
+            foregroundColor: theme.colorScheme.onPrimary,
+            child: Text(_message.senderInitials),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: Theme.of(context).colorScheme.primary,
-                  child: Text(
-                    _message!.senderInitials,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                Text(
+                  _message.senderName,
+                  style: theme.textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _message!.senderName,
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w500),
-                      ),
-                      Text(
-                        _message!.from.address,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurface.withValues(alpha: 0.7),
-                            ),
-                      ),
-                    ],
-                  ),
-                ),
+                if (_message.senderName != _message.from.address)
+                  Text(_message.from.address, style: muted),
+                Text(_date.format(_message.createdAt), style: muted),
               ],
             ),
+          ),
+        ],
+      ),
+      if (code != null) ...[
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            const Text('Your code'),
+            const SizedBox(width: 12),
+            CodeButton(code: code),
+          ],
+        ),
+      ],
+      if (_showHeaders) ...[
+        const SizedBox(height: 16),
+        for (final (label, value) in [
+          ('To', join(_message.to)),
+          ('Cc', join(_message.cc)),
+          ('Bcc', join(_message.bcc)),
+          ('Message ID', _message.msgid),
+          ('Size', formatSize(_message.size)),
+        ])
+          if (value.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: SelectableText('$label: $value', style: muted),
+            ),
+      ],
+    ];
+  }
 
-            const SizedBox(height: 16),
+  Widget _buildAttachment(MessageAttachment attachment) {
+    final canDownload = attachment.downloadUrl.isNotEmpty;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.attach_file),
+      title: Text(
+        attachment.filename,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(formatSize(attachment.size)),
+      trailing: _downloadingId == attachment.id
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : canDownload
+              ? const Icon(Icons.download)
+              : null,
+      onTap: canDownload ? () => _download(attachment) : null,
+    );
+  }
 
-            // Recipients and date
-            _buildRecipientRow('To', _message!.to),
-            if (_message!.cc.isNotEmpty) _buildRecipientRow('CC', _message!.cc),
-            if (_message!.bcc.isNotEmpty)
-              _buildRecipientRow('BCC', _message!.bcc),
+  Widget _buildContent() {
+    if (!_showHtml || _message.html.isEmpty) {
+      final text = _message.plainText;
+      return SelectableText(text.isEmpty ? 'This message is empty.' : text);
+    }
 
-            const Divider(),
-
-            // Date and size
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_hasImages && !_loadImages)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(
               children: [
-                Text(
-                  DateFormat(
-                    'MMM d, y \'at\' h:mm a',
-                  ).format(_message!.createdAt),
-                  style: Theme.of(context).textTheme.bodySmall,
+                const Expanded(
+                  child: Text('Images are blocked to stop tracking.'),
                 ),
-                Text(
-                  _formatSize(_message!.size),
-                  style: Theme.of(context).textTheme.bodySmall,
+                TextButton(
+                  onPressed: () => setState(() => _loadImages = true),
+                  child: const Text('Show images'),
                 ),
               ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRecipientRow(String label, List<MessageAddress> addresses) {
-    if (addresses.isEmpty) return const SizedBox.shrink();
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 32,
-            child: Text(
-              '$label:',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
-            ),
           ),
-          Expanded(
-            child: Text(
-              addresses.map((addr) => addr.toString()).join(', '),
-              style: Theme.of(context).textTheme.bodyMedium,
+        // Mail is written for a white page, also when the app is dark.
+        Theme(
+          data: ThemeData.light(),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFD9D9D9)),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildHeaders() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Message Headers',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildHeaderRow('Message-ID', _message!.msgid),
-                  _buildHeaderRow(
-                    'Date',
-                    _message!.createdAt.toIso8601String(),
+            child: SelectionArea(
+              child: Html(
+                data: _message.html,
+                doNotRenderTheseTags: _loadImages ? null : const {'img'},
+                onLinkTap: (url, _, __) => openLink(context, url),
+                style: {
+                  'body': Style(
+                    margin: Margins.zero,
+                    padding: HtmlPaddings.zero,
+                    color: Colors.black,
                   ),
-                  _buildHeaderRow('Size', _formatSize(_message!.size)),
-                  if (_message!.verifications.isNotEmpty)
-                    _buildHeaderRow(
-                      'Verifications',
-                      _message!.verifications.join(', '),
-                    ),
-                  _buildHeaderRow('Flagged', _message!.flagged ? 'Yes' : 'No'),
-                  _buildHeaderRow('Seen', _message!.seen ? 'Yes' : 'No'),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeaderRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              '$label:',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAttachments() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Attachments (${_message!.attachments.length})',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 16),
-            ...(_message!.attachments.map(
-              (attachment) => Card(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: ListTile(
-                  leading: const Icon(Icons.attach_file),
-                  title: Text(attachment.filename),
-                  subtitle: Text(
-                    '${attachment.contentType} • ${_formatSize(attachment.size)}',
+                  'a': Style(
+                    color: Colors.black,
+                    textDecorationColor: Colors.black,
                   ),
-                  trailing: attachment.downloadUrl.isEmpty
-                      ? null
-                      : const Icon(Icons.link),
-                  onTap: attachment.downloadUrl.isEmpty
-                      ? null
-                      : () => _copyToClipboard(
-                            attachment.downloadUrl,
-                            'Attachment URL copied',
-                          ),
-                ),
+                },
               ),
-            )),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFormatToggle() {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: SegmentedButton<bool>(
-        segments: const [
-          ButtonSegment<bool>(
-            value: false,
-            label: Text('Plain Text'),
-            icon: Icon(Icons.text_fields),
-          ),
-          ButtonSegment<bool>(
-            value: true,
-            label: Text('HTML'),
-            icon: Icon(Icons.code),
-          ),
-        ],
-        selected: {_showHtml},
-        onSelectionChanged: (Set<bool> selected) {
-          setState(() {
-            _showHtml = selected.first;
-          });
-        },
-      ),
-    );
-  }
-
-  Widget _buildMessageContent() {
-    final content = _showHtml && _message!.html.isNotEmpty
-        ? _message!.html
-        : _message!.text;
-
-    if (content.isEmpty) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(20),
-          child: Center(child: Text('No content available')),
-        ),
-      );
-    }
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Message Content',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 16),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
-                ),
-              ),
-              child: _showHtml && _message!.html.isNotEmpty
-                  ? Html(
-                      data: _message!.html,
-                      style: {
-                        'body': Style(
-                          margin: Margins.zero,
-                          padding: HtmlPaddings.zero,
-                        ),
-                      },
-                    )
-                  : SelectableText(
-                      content,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
-                    ),
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
-  }
-
-  void _handleMenuAction(String action) {
-    switch (action) {
-      case 'copy_subject':
-        _copyToClipboard(_message!.subject, 'Subject copied');
-        break;
-      case 'copy_sender':
-        _copyToClipboard(_message!.from.address, 'Sender copied');
-        break;
-      case 'copy_content':
-        final content =
-            _message!.text.isNotEmpty ? _message!.text : _message!.html;
-        _copyToClipboard(content, 'Content copied');
-        break;
-      case 'toggle_headers':
-        setState(() {
-          _showHeaders = !_showHeaders;
-        });
-        break;
-      case 'toggle_format':
-        setState(() {
-          _showHtml = !_showHtml;
-        });
-        break;
-      case 'delete':
-        _showDeleteConfirmation();
-        break;
-    }
-  }
-
-  Future<void> _copyToClipboard(String text, String message) async {
-    await FlutterClipboard.copy(text);
-    if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
-    }
-  }
-
-  void _showDeleteConfirmation() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete Message'),
-        content: const Text('Are you sure you want to delete this message?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              Navigator.of(context).pop();
-              final deleted = await ref
-                  .read(messagesProvider.notifier)
-                  .deleteMessage(widget.messageId);
-              if (!context.mounted) return;
-              if (deleted) {
-                Navigator.of(context).pop();
-              } else {
-                _showError('Failed to delete message.');
-              }
-            },
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _formatSize(int bytes) {
-    if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   }
 }
