@@ -3,6 +3,11 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 1.4.0
+
+- New Gmail generator: create temporary Gmail addresses and read their mail in the app, with your own free API key
+- Get endless variations of your own Gmail address, without a key or internet
+
 ## 1.3.0
 
 - See and be alerted to new mail in your other inboxes without opening them
