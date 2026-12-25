@@ -31,6 +31,16 @@ class SettingsScreen extends ConsumerWidget {
             showSelectedIcon: false,
             onSelectionChanged: (modes) => notifier.setThemeMode(modes.first),
           ),
+          const SizedBox(height: 16),
+          Text('Message text size: ${(settings.textScale * 100).round()}%'),
+          Slider(
+            value: settings.textScale,
+            min: AppConfig.minTextScale,
+            max: AppConfig.maxTextScale,
+            divisions: 10,
+            semanticFormatterCallback: (value) => '${(value * 100).round()}%',
+            onChanged: notifier.setTextScale,
+          ),
           const _Heading('Inbox'),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

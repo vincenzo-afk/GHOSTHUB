@@ -256,7 +256,15 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
               )
             else ...[
               ..._message.attachments.map(_buildAttachment),
-              _buildContent(),
+              MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(
+                    MediaQuery.textScalerOf(context).scale(1) *
+                        ref.watch(settingsProvider.select((s) => s.textScale)),
+                  ),
+                ),
+                child: _buildContent(),
+              ),
             ],
           ],
         ),
