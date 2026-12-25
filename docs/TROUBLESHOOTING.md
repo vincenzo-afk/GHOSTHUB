@@ -8,6 +8,10 @@
 
 **Messages from one sender are missing.** Check **Blocked senders** in the settings.
 
+**"Your Gmail API key was not accepted."** Open the Gmailnator page on RapidAPI, subscribe to a plan, and paste the key again in the settings.
+
+**"Your Gmail plan allows no more requests right now."** The daily limit is used up. Wait until it resets, or choose a larger plan on RapidAPI.
+
 **A backup is not accepted.** Paste all of the copied text. If you would exceed 10 inboxes, delete some first. A restored inbox only works while it still exists on the mail service.
 
 **"This inbox no longer exists."** The mail service removed the address. Delete the inbox and create a new one.

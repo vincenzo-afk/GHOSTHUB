@@ -36,6 +36,8 @@ flowchart TD
 
 `exportInboxes` turns the inboxes, including their credentials, into JSON text, and `importInboxes` adds the ones that are missing. A backup that is damaged or would exceed the limit is refused as a whole.
 
+A temporary Gmail address is a third kind of inbox, created by `GmailClient` with the user's API key. The service limits requests per day, so `isCheckedManually` excludes these inboxes from all automatic checks, and failed requests are not repeated. The service also gives each message a new id in every response and cannot mark or delete messages. `GmailClient` therefore derives stable ids and remembers read and deleted messages in storage.
+
 ## Messages
 
 `MessagesNotifier` loads the list, checks for new mail on a timer and keeps opened messages in memory.

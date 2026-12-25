@@ -8,12 +8,16 @@ Ghosthub has no accounts, advertising or analytics, and no server of its own.
 | Your IP address | Visible to the mail service and to GitHub, which your device contacts directly |
 | Inboxes, their passwords and labels, and settings | In the app: the device's secure storage |
 | Saved messages and blocked senders | In the app: the device's secure storage |
+| Mail of temporary Gmail addresses | Received by shared Gmail accounts of the Gmailnator service, and requested through RapidAPI with your API key |
+| API keys | In the app: the device's secure storage. Sent only to the service they belong to |
+| Your own Gmail address in the generator | Nowhere. Variations are made on the device and nothing is stored |
 | Backup of the inboxes | The clipboard, when you copy one. It contains the passwords, so keep it somewhere safe |
 | Last 5 addresses on the website | The browser's local storage |
 
 - Addresses on the fallback service have no password. Anyone who knows the address can read its mail. The app marks these inboxes, and the website uses only this kind.
 - Images in messages can tell the sender that you opened them, so they load only after you allow it.
 - Deleting an inbox removes it from the device and asks the mail service to remove it. Messages saved in the app stay until they are removed from the saved messages.
+- Temporary Gmail messages cannot be deleted from the service. Deleting one hides it on the device.
 - Blocking happens on the device. The mail service still receives the messages, and the sender is not told.
 
 The website shows this information in [`website/privacy.html`](../website/privacy.html). Keep both up to date.

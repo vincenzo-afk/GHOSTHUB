@@ -14,6 +14,8 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 **Addresses**
 
 - Random addresses, or names you choose, with up to 10 labeled inboxes at once
+- Temporary Gmail addresses, with your own [API key](#api-keys)
+- Variations of your own Gmail address that all reach your normal inbox
 - Copy, share or show an address as a QR code, or copy new ones automatically
 - Strong random passwords for sign-ups
 
@@ -49,6 +51,16 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 Download the [latest APK](https://github.com/vincenzo-afk/GHOSTHUB/releases/latest/download/GhostHub.apk) on a device with Android 6.0 or newer and open it. Android asks you to allow installs from your browser the first time. Later versions are offered inside the app.
 
 If the download is not available, no version has been released yet.
+
+## API keys
+
+Some features use services that need an account. Each user adds their own key under **Settings > API keys**. It stays in the secure storage of the device.
+
+| Feature | Service | Notes |
+|---|---|---|
+| Temporary Gmail addresses | [Gmailnator on RapidAPI](https://rapidapi.com/johndevz/api/gmailnator) | The free plan allowed 50 requests a day in December 2026. Creating an address, refreshing its inbox and opening a message each use one, so these inboxes are only checked when you refresh them. |
+
+Never put a key in the source code or in a build: anyone can extract it from the APK and use it up.
 
 ## Documentation
 
