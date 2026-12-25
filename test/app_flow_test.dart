@@ -63,6 +63,26 @@ void main() {
   int tab(WidgetTester tester) =>
       tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex;
 
+  testWidgets('makes up sign-up details for the open inbox', (tester) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    when(api.generateRandomPassword()).thenReturn('Secret-1');
+    await start(tester);
+    await tester.tap(find.text('Generate Email'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Sign-up details'),
+      100,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Sign-up details'));
+    await tester.pumpAndSettle();
+    expect(find.text('a@example.com'), findsOneWidget);
+    expect(find.text('Secret-1'), findsOneWidget);
+    expect(find.text('Date of birth'), findsOneWidget);
+  });
+
   testWidgets('back ends a selection before it leaves the inbox', (
     tester,
   ) async {
