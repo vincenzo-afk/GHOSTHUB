@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/message.dart';
 import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
+import '../providers/other_inboxes_provider.dart';
 import '../providers/update_provider.dart';
 import 'home_screen.dart';
 import 'mailbox_screen.dart';
@@ -28,9 +29,13 @@ class _AppShellState extends ConsumerState<AppShell> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onHide: () => ref.read(messagesProvider.notifier).setForeground(false),
+      onHide: () {
+        ref.read(messagesProvider.notifier).setForeground(false);
+        ref.read(otherInboxesProvider.notifier).setForeground(false);
+      },
       onShow: () {
         ref.read(messagesProvider.notifier).setForeground(true);
+        ref.read(otherInboxesProvider.notifier).setForeground(true);
         ref.read(updateProvider.notifier).checkInBackground();
       },
     );
@@ -83,9 +88,48 @@ class _AppShellState extends ConsumerState<AppShell> {
       );
   }
 
+  /// Announces new mail in an inbox that is not open.
+  void _announceOther(String inboxId) {
+    final inbox = ref
+        .read(accountProvider)
+        .inboxes
+        .where((inbox) => inbox.id == inboxId)
+        .firstOrNull;
+    if (inbox == null) return;
+    final name = inbox.label.isEmpty ? inbox.address : inbox.label;
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'New mail in $name',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          action: SnackBarAction(
+            label: 'Open',
+            onPressed: () {
+              if (!mounted) return;
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              ref.read(accountProvider.notifier).selectInbox(inboxId);
+              _select(1);
+            },
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final unread = ref.watch(unreadCountProvider);
+    ref.listen(otherInboxesProvider, (previous, next) {
+      for (final MapEntry(key: id, value: count) in next.entries) {
+        // The first check of an inbox only shows what was already there.
+        final known = previous?[id];
+        if (known != null && count > known) _announceOther(id);
+      }
+    });
     ref.listen(messagesProvider, (previous, next) {
       final arrivals = newArrivals(previous, next);
       if (arrivals.isNotEmpty) _announce(arrivals);

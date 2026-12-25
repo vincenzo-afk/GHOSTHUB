@@ -86,6 +86,51 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('new mail in another inbox is counted and announced', (
+    tester,
+  ) async {
+    await start(tester);
+    await tester.tap(find.text('Generate Email'));
+    await tester.pumpAndSettle();
+
+    var unread = 1;
+    when(api.getRecentMessages(any)).thenAnswer(
+      (_) async => [
+        for (var i = 0; i < unread; i++) Message.fromJson({'id': '$i'}),
+      ],
+    );
+    when(api.createInbox()).thenAnswer(
+      (_) async => MailSession(
+        provider: MailProvider.fallback,
+        account: Account.fromJson({'id': 'b', 'address': 'b@example.com'}),
+      ),
+    );
+    final create = find.text('New random address');
+    await tester.scrollUntilVisible(
+      create,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.text('1 new'), findsOneWidget);
+    expect(find.text('New mail in a@example.com'), findsNothing);
+
+    unread = 2;
+    await tester.pump(const Duration(seconds: 61));
+    await tester.pumpAndSettle();
+    expect(find.text('2 new'), findsOneWidget);
+    expect(find.text('New mail in a@example.com'), findsOneWidget);
+
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(tab(tester), 1);
+    verify(
+      api.useSession(argThat(predicate<MailSession?>((s) => s?.id == 'a'))),
+    ).called(2);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a copied backup can be restored from the settings', (
     tester,
   ) async {

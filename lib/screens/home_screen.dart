@@ -7,6 +7,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/mail_session.dart';
 import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
+import '../providers/other_inboxes_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/ui_helpers.dart';
 import '../widgets/update_card.dart';
@@ -264,6 +265,7 @@ class _InboxList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(accountProvider);
     if (state.inboxes.length < 2) return const SizedBox.shrink();
+    final unread = ref.watch(otherInboxesProvider);
     final theme = Theme.of(context);
 
     return Column(
@@ -294,6 +296,13 @@ class _InboxList extends ConsumerWidget {
                     inbox.address,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                  ),
+            trailing: (unread[inbox.id] ?? 0) == 0
+                ? null
+                : Text(
+                    '${unread[inbox.id]} new',
+                    style: theme.textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
                   ),
             onTap: () =>
                 ref.read(accountProvider.notifier).selectInbox(inbox.id),
