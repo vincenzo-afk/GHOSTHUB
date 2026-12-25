@@ -30,6 +30,7 @@ class AppConfig {
   static const String pollingIntervalKey = 'polling_interval';
   static const String themeModeKey = 'theme_mode';
   static const String loadImagesKey = 'load_remote_images';
+  static const String autoCopyKey = 'auto_copy_address';
 
   // Single-account keys written by version 1.0.0, read once for migration.
   static const String tokenKey = 'auth_token';

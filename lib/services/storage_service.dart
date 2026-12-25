@@ -93,6 +93,12 @@ class StorageService {
     return ThemeMode.values.asNameMap()[value] ?? ThemeMode.system;
   }
 
+  static Future<void> storeAutoCopy(bool enabled) =>
+      _storage.write(key: AppConfig.autoCopyKey, value: '$enabled');
+
+  static Future<bool> getAutoCopy() async =>
+      await _storage.read(key: AppConfig.autoCopyKey) == 'true';
+
   static Future<void> storeLoadImages(bool enabled) =>
       _storage.write(key: AppConfig.loadImagesKey, value: '$enabled');
 

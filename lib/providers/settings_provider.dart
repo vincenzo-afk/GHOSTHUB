@@ -14,11 +14,15 @@ class SettingsState {
   /// because senders use them to track when a message is opened.
   final bool loadImages;
 
+  /// Whether a new address is copied as soon as it exists.
+  final bool autoCopy;
+
   const SettingsState({
     this.pollingEnabled = true,
     this.pollingInterval = AppConfig.defaultPollingInterval,
     this.themeMode = ThemeMode.system,
     this.loadImages = false,
+    this.autoCopy = false,
   });
 
   SettingsState copyWith({
@@ -26,12 +30,14 @@ class SettingsState {
     int? pollingInterval,
     ThemeMode? themeMode,
     bool? loadImages,
+    bool? autoCopy,
   }) {
     return SettingsState(
       pollingEnabled: pollingEnabled ?? this.pollingEnabled,
       pollingInterval: pollingInterval ?? this.pollingInterval,
       themeMode: themeMode ?? this.themeMode,
       loadImages: loadImages ?? this.loadImages,
+      autoCopy: autoCopy ?? this.autoCopy,
     );
   }
 }
@@ -46,11 +52,12 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
 
   Future<void> _loadSettings() async {
     try {
-      final (enabled, interval, theme, images) = await (
+      final (enabled, interval, theme, images, autoCopy) = await (
         StorageService.getPollingEnabled(),
         StorageService.getPollingInterval(),
         StorageService.getThemeMode(),
         StorageService.getLoadImages(),
+        StorageService.getAutoCopy(),
       ).wait;
       // A change made while loading is newer than what was stored.
       if (!mounted || _changed) return;
@@ -59,6 +66,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         pollingInterval: interval,
         themeMode: theme,
         loadImages: images,
+        autoCopy: autoCopy,
       );
     } catch (_) {
       // Defaults stay in use when storage is unavailable.
@@ -93,6 +101,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         () => StorageService.storeLoadImages(enabled),
       );
 
+  Future<void> setAutoCopy(bool enabled) => _apply(
+        state.copyWith(autoCopy: enabled),
+        () => StorageService.storeAutoCopy(enabled),
+      );
+
   /// Resets all settings to defaults
   Future<void> resetToDefaults() async {
     const defaults = SettingsState();
@@ -100,6 +113,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await setPollingInterval(defaults.pollingInterval);
     await setThemeMode(defaults.themeMode);
     await setLoadImages(defaults.loadImages);
+    await setAutoCopy(defaults.autoCopy);
   }
 
   Future<void> _apply(SettingsState next, Future<void> Function() save) async {
