@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/message.dart';
 import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
 import '../providers/update_provider.dart';
 import 'home_screen.dart';
 import 'mailbox_screen.dart';
+import 'message_detail_screen.dart';
 import 'settings_screen.dart';
 
 /// Hosts the main tabs and reacts to the app entering the background.
@@ -45,9 +48,47 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _select(int tab) => setState(() => _tab = tab);
 
+  void _announce(List<Message> arrivals) {
+    final newest = arrivals.first;
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            arrivals.length == 1
+                ? '${newest.senderName}: ${newest.subject}'
+                : '${arrivals.length} new messages',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          action: SnackBarAction(
+            label: 'Open',
+            onPressed: () {
+              if (!mounted) return;
+              final navigator = Navigator.of(context)
+                ..popUntil((route) => route.isFirst);
+              _select(1);
+              if (arrivals.length == 1) {
+                navigator.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => MessageDetailScreen(message: newest),
+                  ),
+                );
+              }
+            },
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final unread = ref.watch(unreadCountProvider);
+    ref.listen(messagesProvider, (previous, next) {
+      final arrivals = newArrivals(previous, next);
+      if (arrivals.isNotEmpty) _announce(arrivals);
+    });
 
     Widget inboxIcon(IconData icon) => Badge.count(
           count: unread,
