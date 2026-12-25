@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/message.dart';
 import '../providers/account_provider.dart';
+import '../providers/blocked_senders_provider.dart';
 import '../providers/messages_provider.dart';
 import '../providers/saved_messages_provider.dart';
 import '../providers/settings_provider.dart';
@@ -21,6 +22,7 @@ enum _MenuAction {
   showLinks,
   toggleFormat,
   toggleHeaders,
+  blockSender,
 }
 
 class MessageDetailScreen extends ConsumerStatefulWidget {
@@ -104,6 +106,20 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     }
   }
 
+  Future<void> _blockSender() async {
+    final confirmed = await confirm(
+      context,
+      title: 'Block this sender?',
+      message: 'Messages from ${_message.from.address} are hidden in all your '
+          'inboxes. You can undo this in the settings.',
+      action: 'Block',
+    );
+    if (!confirmed || !mounted) return;
+    final notifier = ref.read(blockedSendersProvider.notifier);
+    Navigator.of(context).pop();
+    await notifier.block(_message.from.address);
+  }
+
   Future<void> _delete() async {
     final confirmed = await confirm(
       context,
@@ -136,6 +152,8 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
         setState(() => _showHtml = !_showHtml);
       case _MenuAction.toggleHeaders:
         setState(() => _showHeaders = !_showHeaders);
+      case _MenuAction.blockSender:
+        _blockSender();
     }
   }
 
@@ -269,6 +287,11 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                 value: _MenuAction.toggleHeaders,
                 child: Text(_showHeaders ? 'Hide details' : 'Show details'),
               ),
+              if (!widget.isSavedCopy && _message.from.address.isNotEmpty)
+                const PopupMenuItem(
+                  value: _MenuAction.blockSender,
+                  child: Text('Block sender'),
+                ),
             ],
           ),
         ],
