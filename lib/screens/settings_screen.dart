@@ -77,6 +77,9 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const _BlockedSendersTile(),
           const _Heading('API keys'),
+          const Text(
+            'For Gmail addresses and phone numbers, from your own accounts.',
+          ),
           for (final service in KeyedService.values)
             ListTile(
               contentPadding: EdgeInsets.zero,

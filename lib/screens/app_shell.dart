@@ -10,6 +10,7 @@ import '../providers/update_provider.dart';
 import 'home_screen.dart';
 import 'mailbox_screen.dart';
 import 'message_detail_screen.dart';
+import 'phone_screen.dart';
 import 'settings_screen.dart';
 
 /// Hosts the main tabs and reacts to the app entering the background.
@@ -157,6 +158,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           children: [
             HomeScreen(onOpenInbox: () => _select(1)),
             MailboxScreen(key: _mailbox, onCreateInbox: () => _select(0)),
+            const PhoneScreen(),
             const SettingsScreen(),
           ],
         ),
@@ -172,6 +174,11 @@ class _AppShellState extends ConsumerState<AppShell> {
               icon: inboxIcon(Icons.inbox_outlined),
               selectedIcon: inboxIcon(Icons.inbox),
               label: 'Inbox',
+            ),
+            const NavigationDestination(
+              icon: Icon(Icons.sms_outlined),
+              selectedIcon: Icon(Icons.sms),
+              label: 'Phone',
             ),
             const NavigationDestination(
               icon: Icon(Icons.settings_outlined),
