@@ -45,6 +45,22 @@ class MessagesState {
   }
 }
 
+/// Unread messages that a refresh added since the [previous] state.
+List<Message> newArrivals(MessagesState? previous, MessagesState next) {
+  // The first load only shows what was already there, and a list change
+  // without a refresh is a local one, such as an undone delete.
+  if (previous?.lastUpdated == null ||
+      previous!.lastUpdated == next.lastUpdated ||
+      identical(previous.messages, next.messages)) {
+    return const [];
+  }
+  final known = {for (final message in previous.messages) message.id};
+  return [
+    for (final message in next.messages)
+      if (!message.seen && !known.contains(message.id)) message,
+  ];
+}
+
 /// Provider for managing messages state
 class MessagesNotifier extends StateNotifier<MessagesState> {
   final ApiClient _apiClient;

@@ -340,6 +340,22 @@ void main() {
       verifyNever(mockApiClient.deleteMessage('3'));
     });
 
+    test('newArrivals reports only unread messages added by a refresh', () {
+      final first = DateTime(2026);
+      final before =
+          MessagesState(messages: [message('1')], lastUpdated: first);
+      final after = MessagesState(
+        messages: [message('3', seen: true), message('2'), message('1')],
+        lastUpdated: first.add(const Duration(seconds: 15)),
+      );
+      expect(newArrivals(before, after).map((m) => m.id), ['2']);
+      expect(newArrivals(const MessagesState(), before), isEmpty);
+      expect(
+        newArrivals(before, before.copyWith(messages: after.messages)),
+        isEmpty,
+      );
+    });
+
     test('a refresh does not undo local read and delete changes', () async {
       container.read(accountProvider.notifier).state =
           AccountState(account: account('a'));
