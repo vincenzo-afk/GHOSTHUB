@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../utils/text_tools.dart';
+
 void showMessage(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -49,36 +51,72 @@ Future<void> openLink(BuildContext context, String? url) async {
   if (uri == null || !const {'http', 'https', 'mailto'}.contains(uri.scheme)) {
     return;
   }
-  final open = await showDialog<bool>(
+  final chosen = await showDialog<Uri>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: Text(uri.host.isEmpty ? 'Open link?' : 'Open ${uri.host}?'),
-      content: SingleChildScrollView(child: SelectableText('$uri')),
-      actions: [
-        TextButton(
-          onPressed: () {
-            Clipboard.setData(ClipboardData(text: '$uri'));
-            Navigator.pop(context, false);
-          },
-          child: const Text('Copy'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('Open'),
-        ),
-      ],
-    ),
+    builder: (_) => _LinkDialog(uri: uri),
   );
-  if (open != true) return;
+  if (chosen == null) return;
 
   var opened = false;
   try {
-    opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    opened = await launchUrl(chosen, mode: LaunchMode.externalApplication);
   } catch (_) {
     // Reported below.
   }
   if (!opened && context.mounted) {
     showMessage(context, 'No app could open this link.');
+  }
+}
+
+class _LinkDialog extends StatefulWidget {
+  final Uri uri;
+
+  const _LinkDialog({required this.uri});
+
+  @override
+  State<_LinkDialog> createState() => _LinkDialogState();
+}
+
+class _LinkDialogState extends State<_LinkDialog> {
+  late final Uri _clean = withoutTracking(widget.uri);
+  bool _removeTracking = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final uri = _removeTracking ? _clean : widget.uri;
+    return AlertDialog(
+      title: Text(uri.host.isEmpty ? 'Open link?' : 'Open ${uri.host}?'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText('$uri'),
+            if (_clean != widget.uri)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Remove tracking'),
+                subtitle: const Text('Turn off if the page does not work'),
+                value: _removeTracking,
+                onChanged: (value) => setState(() => _removeTracking = value),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: '$uri'));
+            Navigator.pop(context);
+          },
+          child: const Text('Copy'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, uri),
+          child: const Text('Open'),
+        ),
+      ],
+    );
   }
 }
 
