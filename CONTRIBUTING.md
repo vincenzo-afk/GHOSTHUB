@@ -1,31 +1,43 @@
-# Contributing to GHOSTHUB
+# Contributing
 
-Thank you for helping improve GHOSTHUB. Keep changes focused, preserve the existing Flutter and Dart structure, and explain user-visible behavior clearly.
+Bug reports, ideas and pull requests are welcome. Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
-## Development workflow
+## Set up
 
-1. Create a feature branch from `main`.
-2. Install dependencies with `flutter pub get`.
-3. Make the smallest coherent change.
-4. Run `flutter analyze`, `flutter test`, and `git diff --check`.
-5. Open a pull request describing the change, testing performed, and any platform-specific considerations.
+Install Flutter 3.29 or newer, then:
 
 ```bash
-git checkout -b feature/short-description
+git clone https://github.com/vincenzo-afk/GHOSTHUB.git
+cd GHOSTHUB
 flutter pub get
-flutter analyze
-flutter test
-git diff --check
+flutter run
 ```
 
-## Code conventions
+[Architecture](docs/ARCHITECTURE.md) explains how the code is organized.
 
-Follow the existing Dart formatting and the rules in `analysis_options.yaml`. Keep API access in `ApiClient`, application state in Riverpod providers, and presentation logic in screens and widgets. Do not commit credentials, secure-storage data, build outputs, or local machine configuration.
+## Make a change
 
-## Pull requests
+1. Create a branch from `main`.
+2. Keep the change focused, and add a test for new behavior and fixed bugs.
+3. Run the checks:
 
-A pull request should state the problem, summarize the implementation, list verification commands, and call out breaking changes or security impact. UI changes should include a screenshot or a concise reproduction path where practical. Generated Mockito files should be regenerated when annotated test interfaces change.
+   ```bash
+   flutter analyze
+   flutter test
+   node --check website/app.js
+   ```
 
-## Commit messages
+4. Open a pull request that says what changes for users and how you tested it. Add a screenshot for visible changes.
 
-Use short, imperative commit messages that describe the change, such as `Fix full message loading` or `Update Flutter CI`. Keep unrelated refactors separate from behavior changes.
+CI repeats these checks and builds the Android app.
+
+## Conventions
+
+- Network and storage access belongs in `lib/services`, state in `lib/providers`, and presentation in `lib/screens` and `lib/widgets`.
+- The interface is black, white and grey. Take colors from the theme.
+- Error messages say what happened in plain words, without internal details.
+- After changing `ApiClient`, regenerate the mocks with `dart run build_runner build --delete-conflicting-outputs`.
+- Commit messages are short and imperative, such as `Fix message loading`.
+- Never commit credentials, keystores or build output.
+
+Only the maintainer raises the version, because that [publishes a release](docs/RELEASING.md).
