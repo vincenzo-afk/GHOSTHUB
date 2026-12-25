@@ -122,10 +122,7 @@ class MailboxScreenState extends ConsumerState<MailboxScreen> {
       for (final message in messages)
         if ((!_unreadOnly || !message.seen) &&
             (!_codesOnly || message.verificationCode != null) &&
-            (query.isEmpty ||
-                message.subject.toLowerCase().contains(query) ||
-                message.preview.toLowerCase().contains(query) ||
-                message.from.toString().toLowerCase().contains(query)))
+            (query.isEmpty || message.matches(query)))
           message,
     ];
   }

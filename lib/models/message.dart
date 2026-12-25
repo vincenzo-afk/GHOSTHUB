@@ -85,6 +85,13 @@ class Message {
   bool isFromAny(Set<String> addresses) =>
       addresses.contains(from.address.trim().toLowerCase());
 
+  /// Whether the subject, sender or preview contains [query], given in lower
+  /// case.
+  bool matches(String query) =>
+      subject.toLowerCase().contains(query) ||
+      preview.toLowerCase().contains(query) ||
+      from.toString().toLowerCase().contains(query);
+
   /// Identifies this message among those of all inboxes.
   String get key => '$accountId/$id';
 

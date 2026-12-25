@@ -24,8 +24,9 @@ class SavedMessagesNotifier extends StateNotifier<List<Message>> {
     }
   }
 
-  /// Saves a fully loaded message. Throws an [ApiException] when it cannot.
-  Future<void> save(Message message) async {
+  /// Saves a fully loaded message at [index], by default as the first one.
+  /// Throws an [ApiException] when it cannot.
+  Future<void> save(Message message, {int index = 0}) async {
     await _loaded;
     if (state.any((saved) => saved.key == message.key)) return;
     if (state.length >= AppConfig.maxSavedMessages) {
@@ -34,7 +35,7 @@ class SavedMessagesNotifier extends StateNotifier<List<Message>> {
         'Remove one first.',
       );
     }
-    await _store([message, ...state]);
+    await _store([...state]..insert(index.clamp(0, state.length), message));
   }
 
   Future<void> remove(Message message) async {

@@ -6,8 +6,10 @@ import 'package:ghosthub/models/account.dart';
 import 'package:ghosthub/models/message.dart';
 import 'package:ghosthub/providers/account_provider.dart';
 import 'package:ghosthub/providers/messages_provider.dart';
+import 'package:ghosthub/providers/saved_messages_provider.dart';
 import 'package:ghosthub/screens/mailbox_screen.dart';
 import 'package:ghosthub/screens/message_detail_screen.dart';
+import 'package:ghosthub/screens/saved_messages_screen.dart';
 import 'package:ghosthub/services/api_client.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
@@ -204,6 +206,35 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('No saved messages'), findsOneWidget);
+  });
+
+  testWidgets('saved messages can be searched, removed and brought back', (
+    tester,
+  ) async {
+    final saved = SavedMessagesNotifier();
+    for (final (id, subject) in [('c', 'Three'), ('b', 'Two'), ('a', 'One')]) {
+      await saved.save(message(id, subject));
+    }
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [savedMessagesProvider.overrideWith((ref) => saved)],
+        child: const MaterialApp(home: SavedMessagesScreen()),
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'two');
+    await tester.pumpAndSettle();
+    expect(find.text('Two'), findsOneWidget);
+    expect(find.text('One'), findsNothing);
+
+    await tester.drag(find.text('Two'), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching messages'), findsOneWidget);
+    expect(saved.state.map((m) => m.id), ['a', 'c']);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Two'), findsOneWidget);
+    expect(saved.state.map((m) => m.id), ['a', 'b', 'c']);
   });
 
   testWidgets('empties the inbox after confirmation', (tester) async {
