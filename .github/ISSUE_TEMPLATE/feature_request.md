@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an improvement for GHOSTHUB
+about: Suggest an improvement for Ghosthub
 title: "[Feature] "
 labels: enhancement
 assignees: ''
