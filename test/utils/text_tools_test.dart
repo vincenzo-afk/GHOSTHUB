@@ -32,6 +32,28 @@ void main() {
     expect(htmlToText(html), 'Hi & bye\nNext line €5');
   });
 
+  group('extractLinks', () {
+    test('reads HTML links once each and skips other schemes', () {
+      const html = '<a class="b" href="https://a.example/?x=1&amp;y=2">A</a>'
+          "<a href='http://b.example/'>B</a><a href=\"mailto:x@y.z\">M</a>"
+          '<a href="javascript:alert(1)">J</a>'
+          '<a href="https://a.example/?x=1&amp;y=2">again</a>';
+      expect(
+        extractLinks(html: html, text: '').map((link) => '$link'),
+        ['https://a.example/?x=1&y=2', 'http://b.example/'],
+      );
+    });
+
+    test('reads plain text links without trailing punctuation', () {
+      expect(
+        extractLinks(html: '', text: 'Go to https://a.example/verify.')
+            .single
+            .toString(),
+        'https://a.example/verify',
+      );
+    });
+  });
+
   test('decodeEntities leaves unknown and invalid entities alone', () {
     expect(decodeEntities('&bogus; &#xD800; &#0;'), '&bogus; &#xD800; &#0;');
   });

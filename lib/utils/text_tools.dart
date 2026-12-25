@@ -70,6 +70,28 @@ String htmlToText(String html) {
       .trim();
 }
 
+final _hrefs = RegExp(
+  r'''<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')''',
+  caseSensitive: false,
+);
+final _plainLinks = RegExp(r'''https?://[^\s<>"')\]]+''');
+
+/// Web links in a message, without duplicates, in order of appearance.
+List<Uri> extractLinks({required String html, required String text}) {
+  final found = html.isNotEmpty
+      ? _hrefs.allMatches(html).map((m) => decodeEntities(m[1] ?? m[2]!))
+      : _plainLinks
+          .allMatches(text)
+          .map((m) => m[0]!.replaceFirst(RegExp(r'[.,;:!?]+$'), ''));
+  return {
+    for (final link in found)
+      if (Uri.tryParse(link.trim()) case final uri?
+          when uri.host.isNotEmpty &&
+              (uri.isScheme('https') || uri.isScheme('http')))
+        uri,
+  }.toList();
+}
+
 /// Collapses whitespace so text fits on a single preview line.
 String singleLine(String input, {int maxLength = 140}) {
   // Only a prefix is inspected, so long bodies stay cheap to preview.
