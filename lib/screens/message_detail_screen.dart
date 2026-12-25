@@ -12,7 +12,7 @@ import '../services/api_exception.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/ui_helpers.dart';
 
-enum _MenuAction { copyText, copySender, toggleFormat, toggleHeaders }
+enum _MenuAction { copyText, copySender, share, toggleFormat, toggleHeaders }
 
 class MessageDetailScreen extends ConsumerStatefulWidget {
   /// The list entry, shown while the full message loads.
@@ -93,10 +93,28 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
         copyText(context, _message.plainText, 'Message copied');
       case _MenuAction.copySender:
         copyText(context, _message.from.address, 'Sender copied');
+      case _MenuAction.share:
+        _share();
       case _MenuAction.toggleFormat:
         setState(() => _showHtml = !_showHtml);
       case _MenuAction.toggleHeaders:
         setState(() => _showHeaders = !_showHeaders);
+    }
+  }
+
+  Future<void> _share() async {
+    final box = context.findRenderObject()! as RenderBox;
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          subject: _message.subject,
+          text: '${_message.subject}\nFrom: ${_message.from}\n\n'
+              '${_message.plainText}',
+          sharePositionOrigin: box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } catch (_) {
+      if (mounted) showMessage(context, 'Sharing is not available here.');
     }
   }
 
@@ -148,6 +166,11 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                 value: _MenuAction.copySender,
                 child: Text('Copy sender'),
               ),
+              if (_message.plainText.isNotEmpty)
+                const PopupMenuItem(
+                  value: _MenuAction.share,
+                  child: Text('Share message'),
+                ),
               if (_message.html.isNotEmpty)
                 PopupMenuItem(
                   value: _MenuAction.toggleFormat,
