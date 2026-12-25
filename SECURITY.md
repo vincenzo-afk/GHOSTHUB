@@ -8,4 +8,4 @@ Do not include active passwords, JWT tokens, or other live credentials in a repo
 
 ## Scope
 
-Reports concerning the Flutter application, its local credential handling, mail.tm API integration, and repository configuration are in scope. The availability, retention, and behavior of the third-party mail.tm service are outside this repository's control.
+Reports concerning the Flutter application, its local credential handling, mail service integration, the in-app updater, the website, and repository configuration are in scope. The availability, retention, and behavior of the third-party mail services are outside this repository's control.
