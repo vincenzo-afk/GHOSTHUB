@@ -112,6 +112,27 @@ function button(text, onClick, className = 'button') {
   return node;
 }
 
+/** Offers desktop notifications where the browser supports asking for them. */
+function updateNotifyButton() {
+  $('notify').hidden = !('Notification' in window) || Notification.permission !== 'default';
+}
+
+function notify(added) {
+  if (!document.hidden || !('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const single = added.length === 1;
+    const notification = new Notification(single ? added[0].subject : `${added.length} new messages`, {
+      body: single ? added[0].from : inbox.address,
+      icon: 'assets/icon.png',
+      tag: 'ghosthub',
+    });
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
+  } catch { /* Mobile browsers only allow these from a service worker. */ }
+}
+
 function showError(text) {
   $('error').textContent = text ?? '';
   $('error').hidden = !text;
@@ -187,8 +208,11 @@ async function refresh({ silent = false } = {}) {
         read: String(item.mail_read) === '1' || readIds.has(String(item.mail_id)),
       }))
       .sort((a, b) => b.time - a.time);
-    const added = next.filter((message) => !known.has(message.id)).length;
-    if (added) $('status').textContent = added === 1 ? '1 new message' : `${added} new messages`;
+    const added = next.filter((message) => !known.has(message.id) && !message.read);
+    if (added.length) {
+      $('status').textContent = added.length === 1 ? '1 new message' : `${added.length} new messages`;
+      notify(added);
+    }
     if (JSON.stringify(next) !== JSON.stringify(messages)) {
       messages = next;
       renderList();
@@ -331,6 +355,11 @@ $('create').addEventListener('click', () => create(randomUser()));
 $('new').addEventListener('click', () => create(randomUser()));
 $('copy').addEventListener('click', (event) => copy(inbox.address, event.currentTarget));
 $('refresh').addEventListener('click', () => refresh());
+$('notify').addEventListener('click', async () => {
+  await Notification.requestPermission();
+  updateNotifyButton();
+});
+updateNotifyButton();
 document.querySelectorAll('[data-choose]').forEach((node) => {
   node.addEventListener('click', () => $('choose').showModal());
 });
@@ -341,7 +370,9 @@ $('choose-form').addEventListener('submit', () => {
 });
 
 setInterval(() => {
-  if (!document.hidden) refresh({ silent: true });
+  // A hidden page only keeps checking when it can notify about new mail.
+  const canNotify = 'Notification' in window && Notification.permission === 'granted';
+  if (!document.hidden || canNotify) refresh({ silent: true });
 }, POLL_MS);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh({ silent: true });
