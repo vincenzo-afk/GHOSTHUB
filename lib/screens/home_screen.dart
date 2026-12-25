@@ -112,8 +112,23 @@ class _AddressCard extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Your temporary address', style: muted),
-          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  (state.activeInbox?.label ?? '').isEmpty
+                      ? 'Your temporary address'
+                      : state.activeInbox!.label,
+                  style: muted,
+                ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                tooltip: 'Label this inbox',
+                onPressed: () => _rename(context, ref),
+              ),
+            ],
+          ),
           SelectableText(
             address,
             style: theme.textTheme.titleLarge
@@ -179,6 +194,18 @@ class _AddressCard extends ConsumerWidget {
     }
   }
 
+  Future<void> _rename(BuildContext context, WidgetRef ref) async {
+    final inbox = ref.read(accountProvider).activeInbox;
+    if (inbox == null) return;
+    final label = await showDialog<String>(
+      context: context,
+      builder: (_) => _LabelDialog(initial: inbox.label),
+    );
+    if (label != null) {
+      await ref.read(accountProvider.notifier).renameInbox(inbox.id, label);
+    }
+  }
+
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
     final confirmed = await confirm(
       context,
@@ -218,10 +245,17 @@ class _InboxList extends ConsumerWidget {
                   : Icons.radio_button_unchecked,
             ),
             title: Text(
-              inbox.address,
+              inbox.label.isEmpty ? inbox.address : inbox.label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+            subtitle: inbox.label.isEmpty
+                ? null
+                : Text(
+                    inbox.address,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
             onTap: () =>
                 ref.read(accountProvider.notifier).selectInbox(inbox.id),
           ),
@@ -279,6 +313,49 @@ class _CreateButtons extends ConsumerWidget {
                 },
           child: const Text('Choose my own name'),
         ),
+      ],
+    );
+  }
+}
+
+class _LabelDialog extends StatefulWidget {
+  final String initial;
+
+  const _LabelDialog({required this.initial});
+
+  @override
+  State<_LabelDialog> createState() => _LabelDialogState();
+}
+
+class _LabelDialogState extends State<_LabelDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() => Navigator.pop(context, _controller.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Label this inbox'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 30,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(hintText: 'What is it for?'),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(onPressed: _submit, child: const Text('Save')),
       ],
     );
   }
