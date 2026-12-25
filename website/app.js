@@ -4,11 +4,14 @@ const API = 'https://api.guerrillamail.com/ajax.php';
 const RELEASE_API = 'https://api.github.com/repos/vincenzo-afk/GHOSTHUB/releases/latest';
 const STORAGE_KEY = 'ghosthub.inbox';
 const POLL_MS = 12000;
+const MAX_RECENT = 5;
 
 const $ = (id) => document.getElementById(id);
 
 /** Current inbox: { user, address, token }. */
 let inbox = null;
+/** Saved inboxes, including the current one. The last used comes first. */
+let recent = [];
 let messages = [];
 let openId = null;
 let busy = false;
@@ -38,7 +41,7 @@ async function callInbox(target, params, isValid) {
   let data = await call({ ...params, sid_token: target.token });
   if (isValid(data)) return data;
   target.token = (await claim(target.user)).token;
-  if (target === inbox) save();
+  save();
   data = await call({ ...params, sid_token: target.token });
   if (isValid(data)) return data;
   throw new Error('Not available');
@@ -53,16 +56,19 @@ function randomUser() {
 
 function save() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(inbox));
-  } catch { /* Private mode: the inbox lasts until the page closes. */ }
+    if (recent.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(recent));
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch { /* Private mode: the inboxes last until the page closes. */ }
 }
 
 function restore() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return saved && saved.user && saved.address && saved.token ? saved : null;
+    // Earlier versions stored a single inbox instead of a list.
+    return [JSON.parse(localStorage.getItem(STORAGE_KEY))].flat()
+      .filter((saved) => saved && saved.user && saved.address && saved.token)
+      .slice(0, MAX_RECENT);
   } catch {
-    return null;
+    return [];
   }
 }
 
@@ -159,6 +165,10 @@ async function copy(text, node) {
 
 function activate(next) {
   inbox = next;
+  recent = [next, ...recent.filter((other) => other.address !== next.address)].slice(0, MAX_RECENT);
+  save();
+  $('recent').replaceChildren(...recent.map((item) => new Option(item.address, item.address)));
+  $('recent-row').hidden = recent.length < 2;
   messages = [];
   openId = null;
   readIds.clear();
@@ -179,7 +189,6 @@ async function create(user) {
   showError();
   try {
     activate(await claim(user));
-    save();
   } catch {
     showError('Could not create an address. Check your connection and try again.');
   } finally {
@@ -192,17 +201,20 @@ async function create(user) {
 function forget() {
   const old = inbox;
   if (!old || busy || !confirm(`Delete ${old.address} and its messages from this browser?`)) return;
-  inbox = null;
-  messages = [];
-  openId = null;
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch { /* Nothing was saved. */ }
-  renderList();
+  recent = recent.filter((other) => other !== old);
   showError();
-  $('panel').hidden = true;
-  $('start').hidden = false;
-  $('create').focus();
+  if (recent.length) {
+    activate(recent[0]);
+  } else {
+    inbox = null;
+    messages = [];
+    openId = null;
+    save();
+    renderList();
+    $('panel').hidden = true;
+    $('start').hidden = false;
+    $('create').focus();
+  }
   call({ f: 'forget_me', email_addr: old.address, sid_token: old.token }).catch(() => {});
 }
 
@@ -316,7 +328,10 @@ function renderMessage(message, html) {
       node.remove();
     }));
   }
-  actions.append(button('Delete', () => remove(message)));
+  actions.append(
+    button('Save as file', () => saveFile(message, html)),
+    button('Delete', () => remove(message)),
+  );
 
   $('reader').replaceChildren(
     element('h3', '', message.subject),
@@ -326,16 +341,32 @@ function renderMessage(message, html) {
   );
 }
 
-function messageDocument(html, allowImages) {
+/** Downloads the message as a page that loads nothing from the internet. */
+function saveFile(message, html) {
+  const heading = element('header');
+  heading.append(
+    element('h1', '', message.subject),
+    element('p', '', `From ${message.from} to ${inbox.address}, ${new Date(message.time * 1000).toLocaleString()}`),
+    element('hr'),
+  );
+  const link = element('a');
+  link.href = URL.createObjectURL(new Blob([messageDocument(html, false, heading.outerHTML)], { type: 'text/html' }));
+  const name = message.subject.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 60);
+  link.download = `${name || 'message'}.html`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+function messageDocument(html, allowImages, heading = '') {
   const parsed = new DOMParser().parseFromString(html, 'text/html');
   parsed.querySelectorAll('script, meta, base, link, iframe, frame, object, embed').forEach((node) => node.remove());
   if (!allowImages) stripRemoteContent(parsed);
   const images = allowImages ? 'https: data:' : 'data:';
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src ${images}">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src ${images}; form-action 'none'">
 <meta name="referrer" content="no-referrer"><base target="_blank">
 <style>body{margin:16px;font:16px/1.5 system-ui,sans-serif;color:#000;background:#fff;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap;font:inherit}a{color:#000}</style>
-</head><body>${parsed.head.innerHTML}${parsed.body.innerHTML}</body></html>`;
+</head><body>${heading}${parsed.head.innerHTML}${parsed.body.innerHTML}</body></html>`;
 }
 
 /** Removes remote images up front; the policy above is the second barrier. */
@@ -373,6 +404,11 @@ $('create').addEventListener('click', () => create(randomUser()));
 $('new').addEventListener('click', () => create(randomUser()));
 $('copy').addEventListener('click', (event) => copy(inbox.address, event.currentTarget));
 $('forget').addEventListener('click', forget);
+$('recent').addEventListener('change', () => {
+  const next = recent.find((item) => item.address === $('recent').value);
+  showError();
+  if (next && next !== inbox) activate(next);
+});
 $('refresh').addEventListener('click', () => refresh());
 $('notify').addEventListener('click', async () => {
   await Notification.requestPermission();
@@ -397,8 +433,8 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh({ silent: true });
 });
 
-const saved = restore();
-if (saved) activate(saved);
+recent = restore();
+if (recent.length) activate(recent[0]);
 
 // The download link works without this; it only adds the version and size.
 fetch(RELEASE_API)

@@ -58,6 +58,10 @@
             <button class="button" id="forget" type="button">Delete</button>
           </div>
         </div>
+        <div class="recent" id="recent-row" hidden>
+          <label class="muted" for="recent">Recent addresses</label>
+          <select id="recent"></select>
+        </div>
         <div class="mail">
           <div class="list">
             <div class="list-head">
@@ -89,7 +93,9 @@
             <dt>Images blocked</dt>
             <dd>Senders can't see that you opened a message unless you load its images.</dd>
             <dt>Up to 10 inboxes</dt>
-            <dd>Switch between addresses, label them, and choose your own names.</dd>
+            <dd>Switch between addresses, label them, and back them up.</dd>
+            <dt>Saved messages</dt>
+            <dd>Keep a message on your device after its inbox has expired.</dd>
             <dt>Updates itself</dt>
             <dd>New versions are offered inside the app and verified before they install.</dd>
           </dl>
@@ -112,7 +118,7 @@
       </details>
       <details>
         <summary>What does this site store?</summary>
-        <p>The site has no accounts, cookies or analytics of its own. Your current address is saved in this browser so it survives a reload. Mail is received by an independent disposable mail service, which your browser contacts directly.</p>
+        <p>The site has no accounts, cookies or analytics of its own. Your last 5 addresses are saved in this browser so you can return to them. Mail is received by an independent disposable mail service, which your browser contacts directly.</p>
       </details>
       <details>
         <summary>Why didn't my message arrive?</summary>
