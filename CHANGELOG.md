@@ -7,8 +7,15 @@ the update.
 
 - Fixed the inbox: messages, previews and read status now work correctly
 - New black and white design with light and dark modes
-- Keep up to 10 inboxes and choose your own address names
+- Keep up to 10 inboxes, label them and choose your own address names
 - Copy verification codes with one tap
-- Search, unread filter, swipe to delete and attachment downloads
-- Remote images are blocked until you allow them
+- Alerts for new mail while the app is open
+- Search, filters, swipe to delete, attachment downloads and message sharing
+- Show an address as a QR code and create strong passwords
+- Remote images are blocked and links are shown before they open
 - New versions can be installed from inside the app
+- Requires Android 6.0 or newer
+
+## 1.0.0
+
+- First version
