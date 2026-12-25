@@ -4,6 +4,10 @@ class AppConfig {
   static const String fallbackBaseUrl = 'https://api.guerrillamail.com/ajax.php';
 
   static const String gmailHost = 'gmailnator.p.rapidapi.com';
+  static const String smsPoolHost = 'api.smspool.net';
+  static const String smsCodeHost = 'api.smscode.gg';
+  static const Duration phonePollingInterval = Duration(seconds: 5);
+  static const int maxPhoneTitles = 50;
 
   /// GitHub repository whose releases feed the in-app updater.
   static const String updateRepository = 'vincenzo-afk/GHOSTHUB';
@@ -40,6 +44,9 @@ class AppConfig {
   static const String blockedSendersKey = 'blocked_senders';
   static const String gmailKeyKey = 'gmail_api_key';
   static const String gmailMarksKey = 'gmail_marks';
+  static const String smsPoolKeyKey = 'smspool_api_key';
+  static const String smsCodeKeyKey = 'smscode_api_key';
+  static const String phoneTitlesKey = 'phone_titles';
 
   static const double minTextScale = 0.8;
   static const double maxTextScale = 1.8;
