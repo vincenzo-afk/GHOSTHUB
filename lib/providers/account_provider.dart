@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/app_config.dart';
@@ -157,6 +159,47 @@ class AccountNotifier extends StateNotifier<AccountState> {
         state = state.copyWith(isLoading: false, error: describeError(e));
       }
     }
+  }
+
+  /// All inboxes with their credentials, as text for [importInboxes].
+  String exportInboxes() => json.encode({
+        'ghosthub': 1,
+        'inboxes': [for (final inbox in state.inboxes) inbox.toJson()],
+      });
+
+  /// Adds the inboxes of a backup and returns how many were new.
+  /// Throws an [ApiException] when [backup] is not usable.
+  Future<int> importInboxes(String backup) async {
+    final List<MailSession> restored;
+    try {
+      final data = json.decode(backup.trim()) as Map<String, dynamic>;
+      if (data['ghosthub'] != 1) throw const FormatException();
+      restored = [
+        for (final item in data['inboxes'] as List)
+          MailSession.fromJson(item as Map<String, dynamic>),
+      ];
+    } catch (_) {
+      throw const ApiException('This is not a Ghosthub backup.');
+    }
+
+    final known = {for (final inbox in state.inboxes) inbox.id};
+    final added = [
+      for (final inbox in restored)
+        if (inbox.id.isNotEmpty &&
+            inbox.address.contains('@') &&
+            known.add(inbox.id))
+          inbox,
+    ];
+    if (added.isEmpty) return 0;
+    if (state.inboxes.length + added.length > AppConfig.maxInboxes) {
+      throw const ApiException(
+        'You can keep up to ${AppConfig.maxInboxes} inboxes. '
+        'Delete some before you restore this backup.',
+      );
+    }
+    _activate(state.activeInbox ?? added.first, [...state.inboxes, ...added]);
+    await _save();
+    return added.length;
   }
 
   /// Deletes every inbox. Inboxes the server could not delete are kept, so

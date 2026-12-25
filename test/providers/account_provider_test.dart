@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghosthub/models/account.dart';
@@ -80,6 +82,44 @@ void main() {
     expect(notifier.state.inboxes.map((i) => i.id), ['b']);
     expect(await notifier.deleteAllInboxes(), isTrue);
     expect(notifier.state.account, isNull);
+  });
+
+  test('a backup restores inboxes on another device', () async {
+    final notifier = AccountNotifier(api);
+    for (final id in ['a', 'b']) {
+      when(api.createInbox()).thenAnswer((_) async => _session(id));
+      await notifier.createAccount();
+    }
+    await notifier.renameInbox('a', 'Shop');
+    final backup = notifier.exportInboxes();
+    expect(await notifier.importInboxes(backup), 0);
+
+    FlutterSecureStorage.setMockInitialValues({});
+    final other = AccountNotifier(api);
+    expect(await other.importInboxes('$backup\n'), 2);
+    expect(other.state.account!.id, 'b');
+    expect(other.state.inboxes.last.label, 'Shop');
+    expect(other.state.inboxes.last.password, 'secret');
+  });
+
+  test('rejects text that is not a usable backup', () async {
+    final notifier = AccountNotifier(api);
+    final tooMany = [for (var i = 0; i < 11; i++) _session('$i').toJson()];
+    for (final text in [
+      '',
+      'hello',
+      '[]',
+      '{"inboxes":[]}',
+      '{"ghosthub":1,"inboxes":[{}]}',
+      json.encode({'ghosthub': 1, 'inboxes': tooMany}),
+    ]) {
+      await expectLater(
+        notifier.importInboxes(text),
+        throwsA(isA<ApiException>()),
+        reason: text,
+      );
+    }
+    expect(notifier.state.inboxes, isEmpty);
   });
 
   test('inbox labels survive a restart', () async {
