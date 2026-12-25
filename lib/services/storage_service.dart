@@ -7,6 +7,7 @@ import '../config/app_config.dart';
 import '../models/account.dart';
 import '../models/mail_session.dart';
 import '../models/message.dart';
+import '../models/phone_order.dart';
 
 /// Service for secure storage of inboxes and preferences
 class StorageService {
@@ -99,6 +100,37 @@ class StorageService {
       _storage.write(
         key: AppConfig.phoneTitlesKey,
         value: json.encode(titles),
+      );
+
+  static Future<Map<String, dynamic>> _getPhoneChoices() async {
+    final value = await _storage.read(key: AppConfig.phoneChoicesKey);
+    return value == null ? {} : json.decode(value) as Map<String, dynamic>;
+  }
+
+  /// The country and website last chosen at a phone service
+  static Future<(PhoneOption country, PhoneOption service)?> getPhoneChoice(
+    String provider,
+  ) async {
+    final choice = (await _getPhoneChoices())[provider];
+    if (choice == null) return null;
+    final [country, service] = choice as List;
+    return (
+      PhoneOption.fromJson(country as Map<String, dynamic>),
+      PhoneOption.fromJson(service as Map<String, dynamic>),
+    );
+  }
+
+  static Future<void> storePhoneChoice(
+    String provider,
+    PhoneOption country,
+    PhoneOption service,
+  ) async =>
+      _storage.write(
+        key: AppConfig.phoneChoicesKey,
+        value: json.encode({
+          ...await _getPhoneChoices(),
+          provider: [country, service],
+        }),
       );
 
   /// Read and deleted messages of services that cannot remember them

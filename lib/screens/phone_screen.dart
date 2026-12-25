@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -5,6 +7,7 @@ import '../models/phone_order.dart';
 import '../providers/api_key_provider.dart';
 import '../providers/phone_provider.dart';
 import '../services/api_exception.dart';
+import '../services/storage_service.dart';
 import '../widgets/api_key_dialog.dart';
 import '../widgets/ui_helpers.dart';
 
@@ -34,6 +37,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       onHide: () => _setForeground(false),
       onShow: () => _setForeground(true),
     );
+    _restoreChoice();
   }
 
   @override
@@ -48,13 +52,49 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
     }
   }
 
-  void _selectProvider(KeyedService provider) => setState(() {
-        _provider = provider;
-        _country = null;
-        _service = null;
-        _quote = null;
-        _isQuoting = false;
+  void _selectProvider(KeyedService provider) {
+    setState(() {
+      _provider = provider;
+      _country = null;
+      _service = null;
+      _quote = null;
+      _isQuoting = false;
+    });
+    _restoreChoice();
+  }
+
+  /// Fills in the country and website used last. The price is asked for when
+  /// the user wants it, so that opening the app sends nothing.
+  Future<void> _restoreChoice() async {
+    final provider = _provider;
+    try {
+      final choice = await StorageService.getPhoneChoice(provider.name);
+      if (choice == null ||
+          !mounted ||
+          provider != _provider ||
+          _country != null) {
+        return;
+      }
+      final (country, service) = choice;
+      setState(() {
+        _country = country;
+        _service = service;
       });
+    } catch (_) {
+      // The user chooses again.
+    }
+  }
+
+  Future<void> _rememberChoice(
+    PhoneOption country,
+    PhoneOption service,
+  ) async {
+    try {
+      await StorageService.storePhoneChoice(_provider.name, country, service);
+    } catch (_) {
+      // Only a convenience.
+    }
+  }
 
   Future<PhoneOption?> _pick(
     String title,
@@ -86,6 +126,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
         await _pick('App or website', () => client.getServices(country));
     if (service == null || !mounted) return;
     setState(() => _service = service);
+    unawaited(_rememberChoice(country, service));
     await _loadQuote();
   }
 
@@ -257,13 +298,16 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       ),
       const SizedBox(height: 8),
       FilledButton(
-        onPressed:
-            quote == null || state.isOrdering ? null : () => _order(quote),
+        onPressed: state.isOrdering || _isQuoting || _service == null
+            ? null
+            : quote == null
+                ? _loadQuote
+                : () => _order(quote),
         child: Text(
           state.isOrdering || _isQuoting
               ? 'Please wait...'
               : quote == null
-                  ? 'Get a number'
+                  ? 'Check the price'
                   : 'Get a number for up to \$${quote.maxPrice}',
         ),
       ),

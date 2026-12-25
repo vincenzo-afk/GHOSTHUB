@@ -47,6 +47,7 @@ class AppConfig {
   static const String smsPoolKeyKey = 'smspool_api_key';
   static const String smsCodeKeyKey = 'smscode_api_key';
   static const String phoneTitlesKey = 'phone_titles';
+  static const String phoneChoicesKey = 'phone_choices';
 
   static const double minTextScale = 0.8;
   static const double maxTextScale = 1.8;

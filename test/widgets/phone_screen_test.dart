@@ -121,5 +121,16 @@ void main() {
     expect(find.text('Acme code: 4821'), findsOneWidget);
     expect(find.text('Acme, United Kingdom'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
+
+    // The choice is there again, and the price is only asked for on request.
+    active = [];
+    paths.clear();
+    await start(tester);
+    expect(find.text('United Kingdom'), findsOneWidget);
+    expect(find.text('Acme'), findsOneWidget);
+    expect(paths, isNot(contains('/request/price')));
+    await tester.tap(find.text('Check the price'));
+    await tester.pumpAndSettle();
+    expect(buy, findsOneWidget);
   });
 }

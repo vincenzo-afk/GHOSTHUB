@@ -4,6 +4,11 @@ class PhoneOption {
   final String name;
 
   const PhoneOption({required this.id, required this.name});
+
+  factory PhoneOption.fromJson(Map<String, dynamic> json) =>
+      PhoneOption(id: json['id'] as String, name: json['name'] as String);
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
 }
 
 /// The price of a number before it is ordered.
