@@ -407,6 +407,6 @@ fetch(RELEASE_API)
     const apk = release?.assets?.find((asset) => asset.name === 'GhostHub.apk');
     if (!apk) return;
     const size = Math.round(apk.size / 1048576);
-    $('release').textContent = `Version ${release.tag_name.replace(/^v/, '')}, ${size} MB. Android may ask you to allow installs from your browser.`;
+    $('release').textContent = `Version ${release.tag_name.replace(/^v/, '')}, ${size} MB, for Android 6.0 or newer. Android may ask you to allow installs from your browser.`;
   })
   .catch(() => {});
