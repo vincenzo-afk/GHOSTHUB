@@ -128,6 +128,22 @@ void main() {
     expect(find.text('No matching messages'), findsOneWidget);
   });
 
+  testWidgets('filters messages that contain a code', (tester) async {
+    await pump(
+      tester,
+      MessagesState(
+        messages: [
+          message('a', 'Sign in', intro: 'Your code is 482913.'),
+          message('b', 'Newsletter'),
+        ],
+      ),
+    );
+    await tester.tap(find.text('With code'));
+    await tester.pump();
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(find.text('Newsletter'), findsNothing);
+  });
+
   testWidgets('keeps messages visible below an error', (tester) async {
     await pump(
       tester,

@@ -21,6 +21,7 @@ class MailboxScreen extends ConsumerStatefulWidget {
 class _MailboxScreenState extends ConsumerState<MailboxScreen> {
   final _search = TextEditingController();
   bool _unreadOnly = false;
+  bool _codesOnly = false;
 
   @override
   void dispose() {
@@ -32,10 +33,11 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
 
   List<Message> _filter(List<Message> messages) {
     final query = _search.text.trim().toLowerCase();
-    if (query.isEmpty && !_unreadOnly) return messages;
+    if (query.isEmpty && !_unreadOnly && !_codesOnly) return messages;
     return [
       for (final message in messages)
         if ((!_unreadOnly || !message.seen) &&
+            (!_codesOnly || message.verificationCode != null) &&
             (query.isEmpty ||
                 message.subject.toLowerCase().contains(query) ||
                 message.preview.toLowerCase().contains(query) ||
@@ -55,6 +57,7 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
       setState(() {
         _search.clear();
         _unreadOnly = false;
+        _codesOnly = false;
       });
     });
 
@@ -163,31 +166,40 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
   Widget _buildFilters() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: TextField(
-              controller: _search,
-              onChanged: (_) => setState(() {}),
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: 'Search messages',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.close, size: 20),
-                        tooltip: 'Clear search',
-                        onPressed: () => setState(_search.clear),
-                      ),
-              ),
+          TextField(
+            controller: _search,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Search messages',
+              prefixIcon: const Icon(Icons.search, size: 20),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close, size: 20),
+                      tooltip: 'Clear search',
+                      onPressed: () => setState(_search.clear),
+                    ),
             ),
           ),
-          const SizedBox(width: 8),
-          FilterChip(
-            label: const Text('Unread'),
-            selected: _unreadOnly,
-            onSelected: (value) => setState(() => _unreadOnly = value),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              FilterChip(
+                label: const Text('Unread'),
+                selected: _unreadOnly,
+                onSelected: (value) => setState(() => _unreadOnly = value),
+              ),
+              FilterChip(
+                label: const Text('With code'),
+                selected: _codesOnly,
+                onSelected: (value) => setState(() => _codesOnly = value),
+              ),
+            ],
           ),
         ],
       ),
