@@ -216,18 +216,23 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
   }
 
   /// Marks every message in the inbox as seen
-  Future<void> markAllAsSeen() async {
+  Future<void> markAllAsSeen() =>
+      markAsSeen({for (final message in state.messages) message.id});
+
+  /// Marks several messages as seen
+  Future<void> markAsSeen(Set<String> ids) async {
     final inboxId = _inboxId;
     final unread = [
       for (final message in state.messages)
-        if (!message.seen) message.id,
+        if (!message.seen && ids.contains(message.id)) message.id,
     ];
     if (unread.isEmpty) return;
 
     _seenIds.addAll(unread);
     state = state.copyWith(
       messages: [
-        for (final message in state.messages) message.withSeen(true),
+        for (final message in state.messages)
+          ids.contains(message.id) ? message.withSeen(true) : message,
       ],
     );
     // One at a time, to stay within the service's rate limit.
@@ -271,12 +276,16 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
   }
 
   /// Deletes every message and reports whether all of them could be deleted.
-  Future<bool> deleteAllMessages() async {
+  Future<bool> deleteAllMessages() =>
+      deleteMessages([for (final message in state.messages) message.id]);
+
+  /// Deletes several messages, stopping at the first failure.
+  Future<bool> deleteMessages(List<String> ids) async {
     final inboxId = _inboxId;
     // One at a time, to stay within the service's rate limit.
-    for (final message in state.messages.toList()) {
+    for (final id in ids) {
       if (!mounted || inboxId != _inboxId) return false;
-      if (!await deleteMessage(message.id)) return false;
+      if (!await deleteMessage(id)) return false;
     }
     return true;
   }
