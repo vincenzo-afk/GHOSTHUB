@@ -128,6 +128,18 @@ void main() {
     expect(find.text('No matching messages'), findsOneWidget);
   });
 
+  testWidgets('empties the inbox after confirmation', (tester) async {
+    await pump(
+      tester,
+      MessagesState(messages: [message('a', 'One'), message('b', 'Two')]),
+    );
+    await tester.tap(find.byTooltip('Empty inbox'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete all'));
+    await tester.pumpAndSettle();
+    expect(find.text('No messages yet'), findsOneWidget);
+  });
+
   testWidgets('filters messages that contain a code', (tester) async {
     await pump(
       tester,

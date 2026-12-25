@@ -31,6 +31,21 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
 
   Future<void> _refresh() => ref.read(messagesProvider.notifier).refresh();
 
+  Future<void> _empty() async {
+    final confirmed = await confirm(
+      context,
+      title: 'Empty inbox?',
+      message: 'All messages in this inbox are deleted for good.',
+      action: 'Delete all',
+    );
+    if (!confirmed) return;
+    final emptied =
+        await ref.read(messagesProvider.notifier).deleteAllMessages();
+    if (!emptied && mounted) {
+      showMessage(context, 'Some messages could not be deleted.');
+    }
+  }
+
   List<Message> _filter(List<Message> messages) {
     final query = _search.text.trim().toLowerCase();
     if (query.isEmpty && !_unreadOnly && !_codesOnly) return messages;
@@ -76,6 +91,12 @@ class _MailboxScreenState extends ConsumerState<MailboxScreen> {
               icon: const Icon(Icons.refresh),
               tooltip: 'Refresh',
               onPressed: state.isRefreshing ? null : _refresh,
+            ),
+          if (state.messages.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined),
+              tooltip: 'Empty inbox',
+              onPressed: _empty,
             ),
         ],
         bottom: state.isRefreshing
