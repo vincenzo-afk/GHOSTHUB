@@ -3,6 +3,13 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 1.6.0
+
+- Confirm your email address with one button when a message asks for it
+- Tracking is removed from links before they open, and you can turn that off for a link
+- New sign-up details: a made-up name, username, birth date and strong password to copy
+- The Phone tab remembers your last country and app, and can check the price again
+
 ## 1.5.0
 
 - New Phone tab: rent a temporary number from SMSPool or SMSCode and read its SMS in the app, with your own API key and balance
