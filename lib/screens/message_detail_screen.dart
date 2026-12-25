@@ -299,6 +299,12 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                 if (_message.senderName != _message.from.address)
                   Text(_message.from.address, style: muted),
                 Text(_date.format(_message.createdAt), style: muted),
+                // List entries of some services carry no expiry date.
+                if (_message.retentionDate.isAfter(_message.createdAt))
+                  LiveText(
+                    () => formatExpiry(_message.retentionDate),
+                    style: muted,
+                  ),
               ],
             ),
           ),

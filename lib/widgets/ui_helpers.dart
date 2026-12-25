@@ -127,6 +127,16 @@ String formatAge(DateTime date) {
       '${'${date.day}'.padLeft(2, '0')}';
 }
 
+/// Remaining time such as "Expires in 34 min".
+String formatExpiry(DateTime date) {
+  final left = date.difference(DateTime.now());
+  if (left.isNegative) return 'Expired';
+  if (left.inMinutes < 1) return 'Expires in under a minute';
+  if (left.inHours < 1) return 'Expires in ${left.inMinutes} min';
+  if (left.inDays < 1) return 'Expires in ${left.inHours} h';
+  return 'Expires in ${left.inDays} d';
+}
+
 String formatSize(int bytes) {
   if (bytes < 1024) return '$bytes B';
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
