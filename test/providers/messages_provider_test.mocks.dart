@@ -120,6 +120,14 @@ class MockApiClient extends _i1.Mock implements _i5.ApiClient {
           as _i6.Future<List<_i4.Message>>);
 
   @override
+  _i6.Future<List<_i4.Message>> getRecentMessages(_i2.MailSession? inbox) =>
+      (super.noSuchMethod(
+            Invocation.method(#getRecentMessages, [inbox]),
+            returnValue: _i6.Future<List<_i4.Message>>.value(<_i4.Message>[]),
+          )
+          as _i6.Future<List<_i4.Message>>);
+
+  @override
   _i6.Future<_i4.Message> getMessage(String? messageId) =>
       (super.noSuchMethod(
             Invocation.method(#getMessage, [messageId]),

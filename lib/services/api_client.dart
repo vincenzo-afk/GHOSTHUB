@@ -33,6 +33,9 @@ class ApiClient {
   MailSession? _session;
   String? _authToken;
 
+  /// Tokens renewed since the app started, by inbox id.
+  final Map<String, String> _renewedTokens = {};
+
   ApiClient({http.Client? httpClient, String? baseUrl})
       : this._(httpClient ?? http.Client(), baseUrl ?? AppConfig.baseUrl);
 
@@ -42,7 +45,7 @@ class ApiClient {
   /// Selects the inbox that message requests operate on.
   void useSession(MailSession? session) {
     _session = session;
-    _authToken = session?.token;
+    _authToken = _renewedTokens[session?.id] ?? session?.token;
   }
 
   /// Sets the authentication token for API requests
@@ -162,6 +165,20 @@ class ApiClient {
     return messages.values.toList();
   }
 
+  /// Gets the newest messages of [inbox], which need not be the current one
+  Future<List<Message>> getRecentMessages(MailSession inbox) async {
+    if (inbox.provider == MailProvider.fallback) {
+      return _fallback.getMessages(inbox);
+    }
+    final response =
+        await _authorized('GET', '/messages?page=1', inbox: inbox);
+    return [
+      for (final item in _members(_decode(response)))
+        if (Message.fromJson(item) case final message when !message.isDeleted)
+          message,
+    ];
+  }
+
   /// Gets a specific message by ID, including its full body
   Future<Message> getMessage(String messageId) async {
     final fallback = _fallbackSession;
@@ -234,7 +251,9 @@ class ApiClient {
         method,
         endpoint,
         body: body,
-        token: identical(session, _session) ? _authToken : session?.token,
+        token: identical(session, _session)
+            ? _authToken
+            : _renewedTokens[session?.id] ?? session?.token,
         timeout: timeout,
       );
     } on ApiException catch (e) {
@@ -242,6 +261,7 @@ class ApiClient {
     }
 
     final token = await _requestToken(session.address, session.password);
+    _renewedTokens[session.id] = token;
     // The user may have switched inboxes while the token was requested.
     if (identical(session, _session)) _authToken = token;
     return _makeRequest(

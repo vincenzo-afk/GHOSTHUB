@@ -49,6 +49,33 @@ void main() {
     expect(sent.headers['Content-Type'], contains('merge-patch+json'));
   });
 
+  test('reads another inbox and renews its token only once', () async {
+    final requests = <String>[];
+    final api = ApiClient(
+      httpClient: MockClient((request) async {
+        final token = request.headers['Authorization'];
+        requests.add('${request.url.path} $token');
+        if (request.url.path == '/token') return _json({'token': 'new'});
+        return token == 'Bearer new'
+            ? _json([
+                {'id': '1'},
+                {'id': '2', 'isDeleted': true},
+              ])
+            : _json({'message': 'Expired JWT Token'}, 401);
+      }),
+    )..setAuthToken('current');
+
+    expect(await api.getRecentMessages(session), hasLength(1));
+    expect(await api.getRecentMessages(session), hasLength(1));
+    expect(requests, [
+      '/messages Bearer old',
+      '/token null',
+      '/messages Bearer new',
+      '/messages Bearer new',
+    ]);
+    expect(api.authToken, 'current');
+  });
+
   test('renews an expired token once and repeats the request', () async {
     final api = ApiClient(
       httpClient: MockClient((request) async {
