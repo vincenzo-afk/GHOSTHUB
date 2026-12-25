@@ -1,24 +1,45 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../config/app_config.dart';
 import '../models/account.dart';
+import '../models/mail_session.dart';
 import '../services/api_client.dart';
 import '../services/storage_service.dart';
 
 class AccountState {
   static const _unset = Object();
 
+  /// The inbox currently shown.
   final Account? account;
+
+  /// Every saved inbox, newest first.
+  final List<MailSession> inboxes;
   final bool isLoading;
   final String? error;
 
-  const AccountState({this.account, this.isLoading = false, this.error});
+  const AccountState({
+    this.account,
+    this.inboxes = const [],
+    this.isLoading = false,
+    this.error,
+  });
+
+  MailSession? get activeInbox {
+    for (final inbox in inboxes) {
+      if (inbox.id == account?.id) return inbox;
+    }
+    return null;
+  }
 
   AccountState copyWith({
     Object? account = _unset,
+    List<MailSession>? inboxes,
     bool? isLoading,
     Object? error = _unset,
   }) {
     return AccountState(
       account: identical(account, _unset) ? this.account : account as Account?,
+      inboxes: inboxes ?? this.inboxes,
       isLoading: isLoading ?? this.isLoading,
       error: identical(error, _unset) ? this.error : error as String?,
     );
@@ -30,96 +51,116 @@ class AccountNotifier extends StateNotifier<AccountState> {
 
   AccountNotifier(this._apiClient) : super(const AccountState());
 
-  Future<void> createAccount() async {
+  /// Creates an inbox and makes it the active one.
+  Future<bool> createAccount({String? username}) async {
+    if (state.isLoading) return false;
+    if (state.inboxes.length >= AppConfig.maxInboxes) {
+      state = state.copyWith(
+        error: 'You can keep up to ${AppConfig.maxInboxes} inboxes. '
+            'Delete one to create another.',
+      );
+      return false;
+    }
+
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final email = await _apiClient.generateRandomEmail();
-      final password = _apiClient.generateRandomPassword();
-      final account = await _apiClient.createAccount(email, password);
-      await _apiClient.authenticate(email, password);
-      await Future.wait([
-        StorageService.storeAccountId(account.id),
-        StorageService.storeEmail(email),
-        StorageService.storePassword(password),
-        StorageService.storeToken(_apiClient.authToken!),
+      final session = await _apiClient.createInbox(username: username);
+      if (!mounted) return false;
+      _activate(session, [
+        session,
+        for (final inbox in state.inboxes)
+          if (inbox.id != session.id) inbox,
       ]);
-      state = state.copyWith(account: account, isLoading: false);
+      await _save();
+      return true;
     } catch (e) {
-      await StorageService.clearAccountData();
-      _apiClient.setAuthToken(null);
-      state = state.copyWith(
-        account: null,
-        isLoading: false,
-        error: e.toString(),
-      );
+      // Existing inboxes are unaffected by a failed creation.
+      if (mounted) {
+        state = state.copyWith(isLoading: false, error: describeError(e));
+      }
+      return false;
     }
   }
 
+  /// Restores saved inboxes. This needs no network, so the app opens instantly
+  /// and keeps its inboxes while offline.
   Future<void> loadStoredAccount() async {
+    if (state.isLoading) return;
     state = state.copyWith(isLoading: true, error: null);
     try {
-      final accountId = await StorageService.getAccountId();
-      final email = await StorageService.getEmail();
-      final password = await StorageService.getPassword();
-      final storedToken = await StorageService.getToken();
-
-      if (accountId == null || email == null || password == null) {
-        _apiClient.setAuthToken(null);
-        state = state.copyWith(account: null, isLoading: false, error: null);
+      final inboxes = await StorageService.getInboxes();
+      final activeId = await StorageService.getActiveInboxId();
+      if (!mounted) return;
+      if (inboxes.isEmpty) {
+        state = const AccountState();
         return;
       }
-
-      Account account;
-      try {
-        if (storedToken != null) {
-          _apiClient.setAuthToken(storedToken);
-        }
-        account = await _apiClient.getAccount(accountId);
-      } catch (_) {
-        // The saved JWT may have expired. Re-authenticate with the credentials
-        // kept in secure storage before giving up on the mailbox.
-        final refreshedToken = await _apiClient.authenticate(email, password);
-        await StorageService.storeToken(refreshedToken);
-        account = await _apiClient.getAccount(accountId);
-      }
-
-      state = state.copyWith(account: account, isLoading: false, error: null);
-    } catch (e) {
-      await StorageService.clearAccountData();
-      _apiClient.setAuthToken(null);
-      state = state.copyWith(account: null, isLoading: false, error: e.toString());
-    }
-  }
-
-  Future<void> refreshAccount() async {
-    final account = state.account;
-    if (account == null) return;
-    state = state.copyWith(isLoading: true, error: null);
-    try {
-      final refreshedAccount = await _apiClient.getAccount(account.id);
-      state = state.copyWith(
-        account: refreshedAccount,
-        isLoading: false,
-        error: null,
+      _activate(
+        inboxes.firstWhere(
+          (inbox) => inbox.id == activeId,
+          orElse: () => inboxes.first,
+        ),
+        inboxes,
       );
-    } catch (e) {
-      if (e is ApiException && (e.statusCode == 401 || e.statusCode == 404)) {
-        await loadStoredAccount();
-      } else {
-        state = state.copyWith(isLoading: false, error: e.toString());
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(
+          isLoading: false,
+          error: 'Saved inboxes could not be read on this device.',
+        );
       }
     }
   }
 
+  /// Switches to another saved inbox.
+  Future<void> selectInbox(String id) async {
+    if (state.isLoading || id == state.account?.id) return;
+    for (final inbox in state.inboxes) {
+      if (inbox.id == id) {
+        _activate(inbox, state.inboxes);
+        await _save();
+        return;
+      }
+    }
+  }
+
+  /// Deletes the active inbox and activates the next saved one.
   Future<void> deleteAccount() async {
-    if (state.account == null) return;
+    final account = state.account;
+    if (account == null || state.isLoading) return;
     state = state.copyWith(isLoading: true, error: null);
     try {
-      await _apiClient.deleteAccount(state.account!.id);
-      await StorageService.clearAccountData();
-      state = const AccountState();
+      await _apiClient.deleteInbox();
+      if (!mounted) return;
+      final remaining = [
+        for (final inbox in state.inboxes)
+          if (inbox.id != account.id) inbox,
+      ];
+      _activate(remaining.firstOrNull, remaining);
+      await _save();
     } catch (e) {
-      state = state.copyWith(isLoading: false, error: e.toString());
+      if (mounted) {
+        state = state.copyWith(isLoading: false, error: describeError(e));
+      }
+    }
+  }
+
+  void _activate(MailSession? session, List<MailSession> inboxes) {
+    // The client must point at the new inbox before listeners start loading.
+    _apiClient.useSession(session);
+    state = AccountState(account: session?.account, inboxes: inboxes);
+  }
+
+  Future<void> _save() async {
+    try {
+      await StorageService.storeInboxes(state.inboxes, state.account?.id);
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(
+          error: 'This change could not be saved and will be lost '
+              'when the app closes.',
+        );
+      }
     }
   }
 
@@ -128,11 +169,12 @@ class AccountNotifier extends StateNotifier<AccountState> {
   }
 }
 
-final apiClientProvider = Provider<ApiClient>((ref) => ApiClient());
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final client = ApiClient();
+  ref.onDispose(client.dispose);
+  return client;
+});
 
 final accountProvider = StateNotifierProvider<AccountNotifier, AccountState>(
-  (ref) {
-    final apiClient = ref.watch(apiClientProvider);
-    return AccountNotifier(apiClient);
-  },
+  (ref) => AccountNotifier(ref.watch(apiClientProvider)),
 );

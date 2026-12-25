@@ -1,3 +1,5 @@
+import '../utils/text_tools.dart';
+
 /// Represents an email message.
 class Message {
   final String id;
@@ -14,6 +16,8 @@ class Message {
   final List<String> verifications;
   final bool retention;
   final DateTime retentionDate;
+  /// Short excerpt supplied by the message list, which omits the bodies.
+  final String intro;
   final String text;
   final String html;
   final bool hasAttachments;
@@ -23,7 +27,7 @@ class Message {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  const Message({
+  Message({
     required this.id,
     required this.accountId,
     required this.msgid,
@@ -38,6 +42,7 @@ class Message {
     required this.verifications,
     required this.retention,
     required this.retentionDate,
+    this.intro = '',
     required this.text,
     required this.html,
     required this.hasAttachments,
@@ -57,15 +62,16 @@ class Message {
       to: _addresses(json['to']),
       cc: _addresses(json['cc']),
       bcc: _addresses(json['bcc']),
-      subject: _string(json['subject'], fallback: 'No Subject'),
+      subject: _string(json['subject'], fallback: '(No subject)'),
       seen: _bool(json['seen']),
       flagged: _bool(json['flagged']),
       isDeleted: _bool(json['isDeleted']),
       verifications: _strings(json['verifications']),
       retention: _bool(json['retention']),
       retentionDate: _date(json['retentionDate']),
+      intro: _string(json['intro']),
       text: _string(json['text']),
-      html: _string(json['html']),
+      html: _html(json['html']),
       hasAttachments: _bool(json['hasAttachments']),
       attachments: _attachments(json['attachments']),
       size: _int(json['size']),
@@ -75,17 +81,53 @@ class Message {
     );
   }
 
-  String get preview {
-    final content = text.isNotEmpty ? text : html.replaceAll(RegExp(r'<[^>]*>'), '');
-    return content.length > 100 ? '${content.substring(0, 100)}...' : content;
-  }
+  /// Returns this message with a different read state.
+  Message withSeen(bool seen) => Message(
+        id: id,
+        accountId: accountId,
+        msgid: msgid,
+        from: from,
+        to: to,
+        cc: cc,
+        bcc: bcc,
+        subject: subject,
+        seen: seen,
+        flagged: flagged,
+        isDeleted: isDeleted,
+        verifications: verifications,
+        retention: retention,
+        retentionDate: retentionDate,
+        intro: intro,
+        text: text,
+        html: html,
+        hasAttachments: hasAttachments,
+        attachments: attachments,
+        size: size,
+        downloadUrl: downloadUrl,
+        createdAt: createdAt,
+        updatedAt: updatedAt,
+      );
+
+  /// Body as plain text, derived from the HTML part when there is no text part.
+  late final String plainText = text.isNotEmpty ? text : htmlToText(html);
+
+  // Computed once per message so that scrolling the list does no text work.
+  late final String preview = singleLine(intro.isNotEmpty ? intro : plainText);
+
+  /// Verification code found in the subject or body, if there is one.
+  late final String? verificationCode = findVerificationCode(
+    '$subject\n${plainText.isNotEmpty ? plainText : intro}',
+  );
 
   String get senderName => from.name?.isNotEmpty == true ? from.name! : from.address;
 
   String get senderInitials {
     if (from.name?.trim().isNotEmpty == true) {
       final parts = from.name!.trim().split(RegExp(r'\s+'));
-      return parts.map((part) => part[0].toUpperCase()).take(2).join();
+      return parts
+          .take(2)
+          .map((part) => String.fromCharCode(part.runes.first).toUpperCase())
+          .join();
     }
     final address = from.address.trim();
     if (address.isEmpty) return '?';
@@ -177,6 +219,10 @@ String _string(dynamic value, {String fallback = ''}) {
   return result == null || result.isEmpty ? fallback : result;
 }
 
+/// The API sends HTML bodies as a list of parts.
+String _html(dynamic value) =>
+    value is List ? value.map((part) => part.toString()).join('\n') : _string(value);
+
 bool _bool(dynamic value) {
   if (value is bool) return value;
   if (value is String) return value.toLowerCase() == 'true';
@@ -193,7 +239,7 @@ int _int(dynamic value) {
 DateTime _date(dynamic value) {
   if (value is DateTime) return value;
   final parsed = DateTime.tryParse(value?.toString() ?? '');
-  return parsed ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+  return parsed?.toLocal() ?? DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 }
 
 Map<String, dynamic> _map(dynamic value) {

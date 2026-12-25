@@ -1,89 +1,101 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../config/app_config.dart';
+import 'dart:convert';
 
-/// Service for secure storage of sensitive data
+import 'package:flutter/material.dart' show ThemeMode;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../config/app_config.dart';
+import '../models/account.dart';
+import '../models/mail_session.dart';
+
+/// Service for secure storage of inboxes and preferences
 class StorageService {
   static const _storage = FlutterSecureStorage();
 
-  /// Stores the authentication token
-  static Future<void> storeToken(String token) async {
-    await _storage.write(key: AppConfig.tokenKey, value: token);
-  }
-
-  /// Retrieves the authentication token
-  static Future<String?> getToken() async {
-    return await _storage.read(key: AppConfig.tokenKey);
-  }
-
-  /// Stores the account ID
-  static Future<void> storeAccountId(String accountId) async {
-    await _storage.write(key: AppConfig.accountIdKey, value: accountId);
-  }
-
-  /// Retrieves the account ID
-  static Future<String?> getAccountId() async {
-    return await _storage.read(key: AppConfig.accountIdKey);
-  }
-
-  /// Stores the email address
-  static Future<void> storeEmail(String email) async {
-    await _storage.write(key: AppConfig.emailKey, value: email);
-  }
-
-  /// Retrieves the email address
-  static Future<String?> getEmail() async {
-    return await _storage.read(key: AppConfig.emailKey);
-  }
-
-  /// Stores the account password
-  static Future<void> storePassword(String password) async {
-    await _storage.write(key: AppConfig.passwordKey, value: password);
-  }
-
-  /// Retrieves the account password
-  static Future<String?> getPassword() async {
-    return await _storage.read(key: AppConfig.passwordKey);
-  }
-
-  /// Stores polling enabled setting
-  static Future<void> storePollingEnabled(bool enabled) async {
+  /// Stores all inboxes, credentials included
+  static Future<void> storeInboxes(
+    List<MailSession> inboxes,
+    String? activeId,
+  ) async {
     await _storage.write(
-        key: AppConfig.pollingEnabledKey, value: enabled.toString());
+      key: AppConfig.inboxesKey,
+      value: json.encode([for (final inbox in inboxes) inbox.toJson()]),
+    );
+    await _storage.write(key: AppConfig.activeInboxKey, value: activeId);
   }
 
-  /// Retrieves polling enabled setting
-  static Future<bool> getPollingEnabled() async {
-    final value = await _storage.read(key: AppConfig.pollingEnabledKey);
-    return value == null ? true : value == 'true';
+  static Future<String?> getActiveInboxId() =>
+      _storage.read(key: AppConfig.activeInboxKey);
+
+  /// Retrieves saved inboxes, including one saved by version 1.0.0
+  static Future<List<MailSession>> getInboxes() async {
+    final value = await _storage.read(key: AppConfig.inboxesKey);
+    if (value == null) return _migrateLegacyAccount();
+    final decoded = json.decode(value) as List;
+    return [
+      for (final item in decoded)
+        MailSession.fromJson(item as Map<String, dynamic>),
+    ];
   }
 
-  /// Stores polling interval setting
-  static Future<void> storePollingInterval(int interval) async {
-    await _storage.write(
-        key: AppConfig.pollingIntervalKey, value: interval.toString());
+  static Future<List<MailSession>> _migrateLegacyAccount() async {
+    final [id, email, password, token] = await Future.wait([
+      _storage.read(key: AppConfig.accountIdKey),
+      _storage.read(key: AppConfig.emailKey),
+      _storage.read(key: AppConfig.passwordKey),
+      _storage.read(key: AppConfig.tokenKey),
+    ]);
+    if (id == null || email == null || password == null) return const [];
+
+    final inboxes = [
+      MailSession(
+        provider: MailProvider.primary,
+        account: Account.fromJson({'id': id, 'address': email}),
+        password: password,
+        token: token,
+      ),
+    ];
+    await storeInboxes(inboxes, id);
+    for (final key in const [
+      AppConfig.accountIdKey,
+      AppConfig.emailKey,
+      AppConfig.passwordKey,
+      AppConfig.tokenKey,
+    ]) {
+      await _storage.delete(key: key);
+    }
+    return inboxes;
   }
 
-  /// Retrieves polling interval setting
+  static Future<void> storePollingEnabled(bool enabled) =>
+      _storage.write(key: AppConfig.pollingEnabledKey, value: '$enabled');
+
+  static Future<bool> getPollingEnabled() async =>
+      await _storage.read(key: AppConfig.pollingEnabledKey) != 'false';
+
+  static Future<void> storePollingInterval(int interval) =>
+      _storage.write(key: AppConfig.pollingIntervalKey, value: '$interval');
+
   static Future<int> getPollingInterval() async {
     final value = int.tryParse(
       await _storage.read(key: AppConfig.pollingIntervalKey) ?? '',
     );
-    if (value == null) return AppConfig.defaultPollingInterval;
-    return value.clamp(5, 300).toInt();
+    return (value ?? AppConfig.defaultPollingInterval).clamp(
+      AppConfig.minPollingInterval,
+      AppConfig.maxPollingInterval,
+    );
   }
 
-  /// Clears all stored data
-  static Future<void> clearAll() async {
-    await _storage.deleteAll();
+  static Future<void> storeThemeMode(ThemeMode mode) =>
+      _storage.write(key: AppConfig.themeModeKey, value: mode.name);
+
+  static Future<ThemeMode> getThemeMode() async {
+    final value = await _storage.read(key: AppConfig.themeModeKey);
+    return ThemeMode.values.asNameMap()[value] ?? ThemeMode.system;
   }
 
-  /// Clears only account-related data
-  static Future<void> clearAccountData() async {
-    await Future.wait([
-      _storage.delete(key: AppConfig.tokenKey),
-      _storage.delete(key: AppConfig.accountIdKey),
-      _storage.delete(key: AppConfig.emailKey),
-      _storage.delete(key: AppConfig.passwordKey),
-    ]);
-  }
+  static Future<void> storeLoadImages(bool enabled) =>
+      _storage.write(key: AppConfig.loadImagesKey, value: '$enabled');
+
+  static Future<bool> getLoadImages() async =>
+      await _storage.read(key: AppConfig.loadImagesKey) == 'true';
 }

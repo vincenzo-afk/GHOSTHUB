@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mockito/mockito.dart';
 import 'package:mockito/annotations.dart';
 
@@ -13,6 +16,9 @@ import './messages_provider_test.mocks.dart';
 
 @GenerateMocks([ApiClient])
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
   group('MessagesProvider', () {
     late MockApiClient mockApiClient;
     late ProviderContainer container;
@@ -120,7 +126,7 @@ void main() {
         account: mockAccount,
       );
 
-      when(mockApiClient.getMessages()).thenThrow(Exception('API Error'));
+      when(mockApiClient.getMessages()).thenThrow(const ApiException('API Error'));
 
       // Act
       await container.read(messagesProvider.notifier).loadMessages();
@@ -143,7 +149,7 @@ void main() {
 
         // Assert
         final state = container.read(messagesProvider);
-        expect(state.error, equals('No active account found'));
+        expect(state.error, equals('No active inbox'));
         verifyNever(mockApiClient.getMessages());
       },
     );
@@ -237,31 +243,6 @@ void main() {
         updatedAt: DateTime.parse('2023-01-01T00:00:00Z'),
       );
 
-      final updatedMessage = Message(
-        id: 'msg-1',
-        accountId: 'acc-1',
-        msgid: '<msg@example.com>',
-        from: const MessageAddress(address: 'sender@example.com'),
-        to: const [MessageAddress(address: 'test@example.com')],
-        cc: const [],
-        bcc: const [],
-        subject: 'Test Subject',
-        seen: true, // Changed to seen
-        flagged: false,
-        isDeleted: false,
-        verifications: const [],
-        retention: true,
-        retentionDate: DateTime.parse('2023-12-31T23:59:59Z'),
-        text: 'Test message content',
-        html: '<p>Test message content</p>',
-        hasAttachments: false,
-        attachments: const [],
-        size: 1024,
-        downloadUrl: 'https://api.mail.tm/messages/msg-1/download',
-        createdAt: DateTime.parse('2023-01-01T00:00:00Z'),
-        updatedAt: DateTime.parse('2023-01-01T00:00:00Z'),
-      );
-
       // Set initial state
       container.read(messagesProvider.notifier).state = MessagesState(
         messages: [initialMessage],
@@ -269,7 +250,7 @@ void main() {
 
       when(
         mockApiClient.markMessageAsSeen('msg-1'),
-      ).thenAnswer((_) async => updatedMessage);
+      ).thenAnswer((_) async {});
 
       // Act
       await container
@@ -323,6 +304,73 @@ void main() {
       final state = container.read(messagesProvider);
       expect(state.messages, isEmpty);
       verify(mockApiClient.deleteMessage('msg-1')).called(1);
+    });
+
+    Account account(String id) => Account.fromJson({
+          'id': id,
+          'address': '$id@example.com',
+        });
+    Message message(String id, {bool seen = false}) =>
+        Message.fromJson({'id': id, 'seen': seen});
+
+    test('a failed delete puts the message back', () async {
+      final notifier = container.read(messagesProvider.notifier);
+      notifier.state = MessagesState(messages: [message('msg-1')]);
+      when(mockApiClient.deleteMessage('msg-1'))
+          .thenThrow(const ApiException('Offline'));
+
+      expect(await notifier.deleteMessage('msg-1'), isFalse);
+      expect(container.read(messagesProvider).messages, hasLength(1));
+    });
+
+    test('a refresh does not undo local read and delete changes', () async {
+      container.read(accountProvider.notifier).state =
+          AccountState(account: account('a'));
+      when(mockApiClient.getMessages())
+          .thenAnswer((_) async => [message('1'), message('2')]);
+      when(mockApiClient.markMessageAsSeen(any)).thenAnswer((_) async {});
+      when(mockApiClient.deleteMessage(any)).thenAnswer((_) async {});
+
+      final notifier = container.read(messagesProvider.notifier);
+      await notifier.loadMessages();
+      await notifier.markMessageAsSeen('1');
+      await notifier.deleteMessage('2');
+      await notifier.refresh();
+
+      final messages = container.read(messagesProvider).messages;
+      expect(messages.single.id, '1');
+      expect(messages.single.seen, isTrue);
+    });
+
+    test('messages of the previous inbox are dropped after a switch', () async {
+      final accounts = container.read(accountProvider.notifier);
+      accounts.state = AccountState(account: account('a'));
+      final slow = Completer<List<Message>>();
+      when(mockApiClient.getMessages()).thenAnswer((_) => slow.future);
+      final notifier = container.read(messagesProvider.notifier);
+      final firstLoad = notifier.loadMessages();
+
+      when(mockApiClient.getMessages())
+          .thenAnswer((_) async => [message('from-b')]);
+      accounts.state = AccountState(account: account('b'));
+      await notifier.loadMessages();
+      slow.complete([message('from-a')]);
+      await firstLoad;
+
+      expect(
+        container.read(messagesProvider).messages.map((m) => m.id),
+        ['from-b'],
+      );
+    });
+
+    test('concurrent loads share one request', () async {
+      container.read(accountProvider.notifier).state =
+          AccountState(account: account('a'));
+      when(mockApiClient.getMessages()).thenAnswer((_) async => []);
+      final notifier = container.read(messagesProvider.notifier);
+      await Future.wait([notifier.loadMessages(), notifier.refresh()]);
+      verify(mockApiClient.getMessages()).called(1);
+      expect(container.read(messagesProvider).isRefreshing, isFalse);
     });
 
     test('clearError should remove error from state', () {

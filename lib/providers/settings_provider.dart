@@ -1,84 +1,119 @@
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../services/storage_service.dart';
+
 import '../config/app_config.dart';
+import '../services/storage_service.dart';
 
 /// State class for app settings
 class SettingsState {
   final bool pollingEnabled;
   final int pollingInterval;
+  final ThemeMode themeMode;
+
+  /// Whether remote images in messages load without asking. Off by default,
+  /// because senders use them to track when a message is opened.
+  final bool loadImages;
+
   const SettingsState({
     this.pollingEnabled = true,
     this.pollingInterval = AppConfig.defaultPollingInterval,
+    this.themeMode = ThemeMode.system,
+    this.loadImages = false,
   });
 
   SettingsState copyWith({
     bool? pollingEnabled,
     int? pollingInterval,
+    ThemeMode? themeMode,
+    bool? loadImages,
   }) {
     return SettingsState(
       pollingEnabled: pollingEnabled ?? this.pollingEnabled,
       pollingInterval: pollingInterval ?? this.pollingInterval,
+      themeMode: themeMode ?? this.themeMode,
+      loadImages: loadImages ?? this.loadImages,
     );
   }
 }
 
 /// Provider for managing app settings
 class SettingsNotifier extends StateNotifier<SettingsState> {
+  bool _changed = false;
+
   SettingsNotifier() : super(const SettingsState()) {
     _loadSettings();
   }
 
-  /// Loads settings from storage
   Future<void> _loadSettings() async {
     try {
-      final pollingEnabled = await StorageService.getPollingEnabled();
-      final pollingInterval = await StorageService.getPollingInterval();
-
-      state = state.copyWith(
-        pollingEnabled: pollingEnabled,
-        pollingInterval: pollingInterval,
+      final (enabled, interval, theme, images) = await (
+        StorageService.getPollingEnabled(),
+        StorageService.getPollingInterval(),
+        StorageService.getThemeMode(),
+        StorageService.getLoadImages(),
+      ).wait;
+      // A change made while loading is newer than what was stored.
+      if (!mounted || _changed) return;
+      state = SettingsState(
+        pollingEnabled: enabled,
+        pollingInterval: interval,
+        themeMode: theme,
+        loadImages: images,
       );
-    } catch (e) {
-      // Use default values if loading fails
-    }
-  }
-
-  /// Updates polling enabled setting
-  Future<void> setPollingEnabled(bool enabled) async {
-    try {
-      await StorageService.storePollingEnabled(enabled);
-      state = state.copyWith(pollingEnabled: enabled);
-    } catch (e) {
-      // Handle error if needed
-    }
-  }
-
-  /// Updates polling interval setting with debouncing
-  Future<void> setPollingInterval(int interval) async {
-    if (interval < 5 || interval > 300) {
-      throw ArgumentError('Polling interval must be between 5 and 300 seconds');
-    }
-
-    // Update state immediately for smooth UI
-    state = state.copyWith(pollingInterval: interval);
-
-    try {
-      await StorageService.storePollingInterval(interval);
     } catch (_) {
-      // Keep the in-memory value usable if local persistence is unavailable.
+      // Defaults stay in use when storage is unavailable.
     }
   }
+
+  Future<void> setPollingEnabled(bool enabled) => _apply(
+        state.copyWith(pollingEnabled: enabled),
+        () => StorageService.storePollingEnabled(enabled),
+      );
+
+  Future<void> setPollingInterval(int interval) {
+    RangeError.checkValueInInterval(
+      interval,
+      AppConfig.minPollingInterval,
+      AppConfig.maxPollingInterval,
+      'interval',
+    );
+    return _apply(
+      state.copyWith(pollingInterval: interval),
+      () => StorageService.storePollingInterval(interval),
+    );
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) => _apply(
+        state.copyWith(themeMode: mode),
+        () => StorageService.storeThemeMode(mode),
+      );
+
+  Future<void> setLoadImages(bool enabled) => _apply(
+        state.copyWith(loadImages: enabled),
+        () => StorageService.storeLoadImages(enabled),
+      );
 
   /// Resets all settings to defaults
   Future<void> resetToDefaults() async {
-    await setPollingEnabled(true);
-    await setPollingInterval(AppConfig.defaultPollingInterval);
+    const defaults = SettingsState();
+    await setPollingEnabled(defaults.pollingEnabled);
+    await setPollingInterval(defaults.pollingInterval);
+    await setThemeMode(defaults.themeMode);
+    await setLoadImages(defaults.loadImages);
+  }
+
+  Future<void> _apply(SettingsState next, Future<void> Function() save) async {
+    _changed = true;
+    state = next;
+    try {
+      await save();
+    } catch (_) {
+      // Keep the in-memory value usable if local persistence is unavailable.
+    }
   }
 }
 
 /// Provider for the settings state
 final settingsProvider = StateNotifierProvider<SettingsNotifier, SettingsState>(
-  (ref) {
-    return SettingsNotifier();
-  },
+  (ref) => SettingsNotifier(),
 );

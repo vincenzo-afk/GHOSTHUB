@@ -1,21 +1,39 @@
 /// Application configuration constants
 class AppConfig {
   static const String baseUrl = 'https://api.mail.tm';
+  static const String fallbackBaseUrl = 'https://api.guerrillamail.com/ajax.php';
+
+  /// GitHub repository whose releases feed the in-app updater.
+  static const String updateRepository = 'vincenzo-afk/GHOSTHUB';
+  static const String updateAssetName = 'GhostHub.apk';
+
   static const int defaultPollingInterval = 15; // seconds
-  static const int maxRetryAttempts = 3;
-  static const Duration timeoutDuration = Duration(seconds: 30);
+  static const int minPollingInterval = 5;
+  static const int maxPollingInterval = 300;
+  static const int maxInboxes = 10;
+
+  static const int maxRetryAttempts = 2;
+  static const Duration timeoutDuration = Duration(seconds: 15);
+
+  /// How long the primary service may take to create an inbox before the
+  /// fallback service is used instead.
+  static const Duration primaryCreateTimeout = Duration(seconds: 12);
 
   // Exponential backoff settings
-  static const Duration initialBackoff = Duration(seconds: 2);
+  static const Duration initialBackoff = Duration(seconds: 1);
   static const double backoffMultiplier = 2.0;
-  static const Duration maxBackoff = Duration(minutes: 5);
 
   // Storage keys
+  static const String inboxesKey = 'inboxes';
+  static const String activeInboxKey = 'active_inbox';
+  static const String pollingEnabledKey = 'polling_enabled';
+  static const String pollingIntervalKey = 'polling_interval';
+  static const String themeModeKey = 'theme_mode';
+  static const String loadImagesKey = 'load_remote_images';
+
+  // Single-account keys written by version 1.0.0, read once for migration.
   static const String tokenKey = 'auth_token';
   static const String accountIdKey = 'account_id';
   static const String emailKey = 'email_address';
   static const String passwordKey = 'account_password';
-  static const String pollingEnabledKey = 'polling_enabled';
-  static const String pollingIntervalKey = 'polling_interval';
-
 }
