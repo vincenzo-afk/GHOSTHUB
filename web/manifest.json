@@ -1,11 +1,11 @@
 {
-    "name": "ghosthub",
-    "short_name": "ghosthub",
+    "name": "Ghosthub",
+    "short_name": "Ghosthub",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#000000",
+    "theme_color": "#000000",
+    "description": "Temporary email addresses that keep your real one private.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
