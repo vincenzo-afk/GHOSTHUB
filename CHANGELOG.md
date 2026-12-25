@@ -3,6 +3,11 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 1.5.0
+
+- New Phone tab: rent a temporary number from SMSPool or SMSCode and read its SMS in the app, with your own API key and balance
+- See the highest price before you pay, copy codes with one tap, and cancel a number you no longer need
+
 ## 1.4.0
 
 - New Gmail generator: create temporary Gmail addresses and read their mail in the app, with your own free API key
