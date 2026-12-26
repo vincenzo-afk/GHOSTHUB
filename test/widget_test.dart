@@ -44,7 +44,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).last, const Offset(0, -1200));
+    await tester.drag(find.byType(ListView).last, const Offset(0, -3000));
     await tester.pumpAndSettle();
 
     expect(find.text('About'), findsOneWidget);

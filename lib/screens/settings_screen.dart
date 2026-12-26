@@ -13,6 +13,7 @@ import '../widgets/api_key_dialog.dart';
 import '../widgets/ui_helpers.dart';
 import '../widgets/update_card.dart';
 import 'lock_screen.dart';
+import 'whats_new_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -130,6 +131,15 @@ class SettingsScreen extends ConsumerWidget {
           const _Heading('Updates'),
           const UpdateCard(),
           const _UpdateTile(),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text("What's new"),
+            subtitle: const Text('Changes in each version'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const WhatsNewScreen()),
+            ),
+          ),
           const _Heading('About'),
           const Text(
             'Ghosthub gives you temporary email addresses so you can keep '
