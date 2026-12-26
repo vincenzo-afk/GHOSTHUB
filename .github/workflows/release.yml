@@ -64,6 +64,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Fewer downloads, which the servers sometimes refuse.
+          cache: gradle
 
       - name: Set up Flutter
         if: steps.version.outputs.needed
