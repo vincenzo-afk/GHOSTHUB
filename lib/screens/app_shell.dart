@@ -6,6 +6,7 @@ import '../models/message.dart';
 import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
 import '../providers/other_inboxes_provider.dart';
+import '../providers/settings_provider.dart';
 import '../providers/update_provider.dart';
 import '../widgets/ui_helpers.dart';
 import 'home_screen.dart';
@@ -72,13 +73,22 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   void _announce(List<Message> arrivals) {
     final newest = arrivals.first;
+    final code = ref.read(settingsProvider).autoCopyCodes
+        ? arrivals
+            .map((message) => message.verificationCode)
+            .nonNulls
+            .firstOrNull
+        : null;
+    if (code != null) Clipboard.setData(ClipboardData(text: code));
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
           content: Text(
-            arrivals.length == 1
+            code != null
+                ? 'Code $code copied'
+                : arrivals.length == 1
                 ? '${newest.senderName}: ${newest.subject}'
                 : '${arrivals.length} new messages',
             maxLines: 2,

@@ -112,6 +112,38 @@ void main() {
     expect(find.widgetWithText(CodeButton, '222222'), findsOneWidget);
   });
 
+  testWidgets('copies a code when it arrives, if wanted', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({'auto_copy_codes': 'true'});
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await start(tester);
+    await tester.tap(find.text('Generate Email'));
+    await tester.pumpAndSettle();
+    expect(copied, isNull);
+    when(api.getMessages()).thenAnswer(
+      (_) async => [
+        Message.fromJson({
+          'id': '2',
+          'from': {'address': 'hi@acme.com'},
+          'subject': 'Your code is 482913',
+          'createdAt': DateTime.now().toIso8601String(),
+        }),
+      ],
+    );
+    await tester.pump(const Duration(seconds: 16));
+    await tester.pump();
+    expect(copied, '482913');
+    expect(find.text('Code 482913 copied'), findsOneWidget);
+  });
+
   testWidgets('asks before it turns on deleting old inboxes', (tester) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1;

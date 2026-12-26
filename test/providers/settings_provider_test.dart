@@ -14,6 +14,7 @@ void main() {
     await notifier.setThemeMode(ThemeMode.dark);
     await notifier.setLoadImages(true);
     await notifier.setAutoCopy(true);
+    await notifier.setAutoCopyCodes(true);
     await notifier.setTextScale(1.4);
     await notifier.setAutoDeleteDays(7);
 
@@ -24,12 +25,14 @@ void main() {
     expect(restarted.state.themeMode, ThemeMode.dark);
     expect(restarted.state.loadImages, isTrue);
     expect(restarted.state.autoCopy, isTrue);
+    expect(restarted.state.autoCopyCodes, isTrue);
     expect(restarted.state.textScale, 1.4);
     expect(restarted.state.autoDeleteDays, 7);
 
     await restarted.resetToDefaults();
     expect(restarted.state.pollingEnabled, isTrue);
     expect(restarted.state.autoDeleteDays, 0);
+    expect(restarted.state.autoCopyCodes, isFalse);
     expect(restarted.state.textScale, 1);
   });
 

@@ -17,6 +17,9 @@ class SettingsState {
   /// Whether a new address is copied as soon as it exists.
   final bool autoCopy;
 
+  /// Whether a verification code is copied when it arrives.
+  final bool autoCopyCodes;
+
   /// Size of message text relative to the system text size.
   final double textScale;
 
@@ -29,6 +32,7 @@ class SettingsState {
     this.themeMode = ThemeMode.system,
     this.loadImages = false,
     this.autoCopy = false,
+    this.autoCopyCodes = false,
     this.textScale = 1,
     this.autoDeleteDays = 0,
   });
@@ -39,6 +43,7 @@ class SettingsState {
     ThemeMode? themeMode,
     bool? loadImages,
     bool? autoCopy,
+    bool? autoCopyCodes,
     double? textScale,
     int? autoDeleteDays,
   }) {
@@ -48,6 +53,7 @@ class SettingsState {
       themeMode: themeMode ?? this.themeMode,
       loadImages: loadImages ?? this.loadImages,
       autoCopy: autoCopy ?? this.autoCopy,
+      autoCopyCodes: autoCopyCodes ?? this.autoCopyCodes,
       textScale: textScale ?? this.textScale,
       autoDeleteDays: autoDeleteDays ?? this.autoDeleteDays,
     );
@@ -70,6 +76,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         theme,
         images,
         autoCopy,
+        autoCopyCodes,
         textScale,
         autoDeleteDays,
       ) = await (
@@ -78,6 +85,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         StorageService.getThemeMode(),
         StorageService.getLoadImages(),
         StorageService.getAutoCopy(),
+        StorageService.getAutoCopyCodes(),
         StorageService.getTextScale(),
         StorageService.getAutoDeleteDays(),
       ).wait;
@@ -89,6 +97,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         themeMode: theme,
         loadImages: images,
         autoCopy: autoCopy,
+        autoCopyCodes: autoCopyCodes,
         textScale: textScale,
         autoDeleteDays: autoDeleteDays,
       );
@@ -130,6 +139,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         () => StorageService.storeAutoCopy(enabled),
       );
 
+  Future<void> setAutoCopyCodes(bool enabled) => _apply(
+        state.copyWith(autoCopyCodes: enabled),
+        () => StorageService.storeAutoCopyCodes(enabled),
+      );
+
   Future<void> setTextScale(double scale) => _apply(
         state.copyWith(textScale: scale),
         () => StorageService.storeTextScale(scale),
@@ -148,6 +162,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await setThemeMode(defaults.themeMode);
     await setLoadImages(defaults.loadImages);
     await setAutoCopy(defaults.autoCopy);
+    await setAutoCopyCodes(defaults.autoCopyCodes);
     await setTextScale(defaults.textScale);
     await setAutoDeleteDays(defaults.autoDeleteDays);
   }
