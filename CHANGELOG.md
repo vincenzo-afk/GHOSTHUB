@@ -3,6 +3,11 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 1.7.0
+
+- Gmail addresses and phone numbers now work right away, without an API key
+- My numbers shows only the numbers ordered on your device
+
 ## 1.6.0
 
 - Confirm your email address with one button when a message asks for it
