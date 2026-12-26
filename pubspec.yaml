@@ -3,7 +3,7 @@ description: Temporary email addresses that keep your real one private.
 publish_to: 'none'
 # Raising this version on main publishes a release, which installed apps offer
 # as an update. Describe the changes in CHANGELOG.md.
-version: 1.9.0+10
+version: 2.0.0+11
 
 environment:
   sdk: '>=3.7.0 <4.0.0'

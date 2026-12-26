@@ -3,6 +3,13 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 2.0.0
+
+- Free phone numbers from 24 countries, each with its own SMS inbox. Anyone can read the SMS of a free number, so do not use one for anything important
+- Private phone numbers have their own button
+- Copy, label or delete any inbox from the list without opening it
+- See what changed in each version in the settings
+
 ## 1.9.0
 
 - Phone numbers are much simpler: press one button to get a random number, and its SMS appear below it
