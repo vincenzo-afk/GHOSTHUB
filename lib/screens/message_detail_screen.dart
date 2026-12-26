@@ -22,6 +22,7 @@ enum _MenuAction {
   showLinks,
   toggleFormat,
   toggleHeaders,
+  deleteSender,
   blockSender,
 }
 
@@ -126,6 +127,32 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     await notifier.block(_message.from.address);
   }
 
+  /// Messages of this sender in the open inbox.
+  List<String> get _fromSender => [
+        for (final message in ref.read(messagesProvider).messages)
+          if (message.from.address == _message.from.address) message.id,
+      ];
+
+  Future<void> _deleteSender() async {
+    final ids = _fromSender;
+    final confirmed = await confirm(
+      context,
+      title: 'Delete ${ids.length} messages?',
+      message: 'Everything from ${_message.from.address} in this inbox is '
+          'deleted. This cannot be undone.',
+      action: 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final notifier = ref.read(messagesProvider.notifier);
+    Navigator.of(context).pop();
+    if (!await notifier.deleteMessages(ids)) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Some messages could not be deleted.')),
+      );
+    }
+  }
+
   Future<void> _delete() async {
     final confirmed = await confirm(
       context,
@@ -158,6 +185,8 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
         setState(() => _showHtml = !_showHtml);
       case _MenuAction.toggleHeaders:
         setState(() => _showHeaders = !_showHeaders);
+      case _MenuAction.deleteSender:
+        _deleteSender();
       case _MenuAction.blockSender:
         _blockSender();
     }
@@ -293,6 +322,11 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                 value: _MenuAction.toggleHeaders,
                 child: Text(_showHeaders ? 'Hide details' : 'Show details'),
               ),
+              if (!widget.isSavedCopy && _fromSender.length > 1)
+                const PopupMenuItem(
+                  value: _MenuAction.deleteSender,
+                  child: Text('Delete all from sender'),
+                ),
               if (!widget.isSavedCopy && _message.from.address.isNotEmpty)
                 const PopupMenuItem(
                   value: _MenuAction.blockSender,
@@ -490,7 +524,8 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
               child: Html(
                 data: _message.html,
                 doNotRenderTheseTags: _loadImages ? null : const {'img'},
-                onLinkTap: (url, _, __) => openLink(context, url),
+                onLinkTap: (url, _, element) =>
+                    openLink(context, url, label: element?.text ?? ''),
                 style: {
                   'body': Style(
                     margin: Margins.zero,

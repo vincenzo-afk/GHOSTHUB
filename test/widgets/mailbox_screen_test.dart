@@ -30,9 +30,10 @@ void main() {
     bool seen = false,
     String intro = '',
     String html = '',
+    String? from,
   }) => Message.fromJson({
     'id': id,
-    'from': {'address': '$id@example.com', 'name': 'Sender $id'},
+    'from': {'address': from ?? '$id@example.com', 'name': 'Sender $id'},
     'subject': subject,
     'seen': seen,
     'intro': intro,
@@ -292,6 +293,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Remove me'), findsNothing);
     verify(api.deleteMessage('a')).called(1);
+  });
+
+  testWidgets('deletes everything from one sender', (tester) async {
+    when(api.getMessage('a')).thenAnswer(
+      (_) async => message('a', 'First', from: 'ads@example.com'),
+    );
+    await pump(
+      tester,
+      MessagesState(
+        messages: [
+          message('a', 'First', from: 'ads@example.com'),
+          message('b', 'Second', from: 'ads@example.com'),
+          message('c', 'Other'),
+        ],
+      ),
+    );
+    await tester.tap(find.text('First'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Show menu'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete all from sender'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete 2 messages?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    verify(api.deleteMessage('a')).called(1);
+    verify(api.deleteMessage('b')).called(1);
+    verifyNever(api.deleteMessage('c'));
+    expect(find.text('Other'), findsOneWidget);
   });
 
   testWidgets('opens, marks as read and deletes a message', (tester) async {
