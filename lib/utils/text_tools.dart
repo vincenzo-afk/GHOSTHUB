@@ -193,6 +193,19 @@ Uri withoutTracking(Uri uri) {
   );
 }
 
+/// Splits a changelog into its versions and the changes in each.
+List<(String version, List<String> changes)> parseChangelog(String text) {
+  final versions = <(String, List<String>)>[];
+  for (final line in text.split('\n')) {
+    if (line.startsWith('## ')) {
+      versions.add((line.substring(3).trim(), []));
+    } else if (line.startsWith('- ') && versions.isNotEmpty) {
+      versions.last.$2.add(line.substring(2).trim());
+    }
+  }
+  return versions;
+}
+
 /// Collapses whitespace so text fits on a single preview line.
 String singleLine(String input, {int maxLength = 140}) {
   // Only a prefix is inspected, so long bodies stay cheap to preview.

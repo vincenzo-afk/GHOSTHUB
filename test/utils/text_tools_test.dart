@@ -129,6 +129,14 @@ void main() {
     });
   });
 
+  test('parseChangelog reads versions and changes', () {
+    const text = '# Changelog\n\nIntro\n- not a change\n\n'
+        '## 2.0.0\r\n\n- One\r\n- Two\n\n## 1.0.0\n\n- Old\n';
+    final versions = parseChangelog(text);
+    expect(versions.map((version) => version.$1), ['2.0.0', '1.0.0']);
+    expect(versions.first.$2, ['One', 'Two']);
+  });
+
   test('decodeEntities leaves unknown and invalid entities alone', () {
     expect(decodeEntities('&bogus; &#xD800; &#0;'), '&bogus; &#xD800; &#0;');
   });
