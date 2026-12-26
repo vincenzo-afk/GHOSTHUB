@@ -3,6 +3,14 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 1.9.0
+
+- Phone numbers are much simpler: press one button to get a random number, and its SMS appear below it
+- App lock: ask for a PIN when the app opens. Turn it on in the settings
+- New codes can be copied by themselves as soon as they arrive
+- Warnings about suspicious links, such as text that names a different website
+- Delete all messages from one sender at once
+
 ## 1.8.0
 
 - The newest verification code is shown next to your address, ready to copy
