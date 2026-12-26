@@ -227,7 +227,7 @@ class _PinPadState extends State<PinPad> {
                 label: '${_pin.length} digits entered',
                 excludeSemantics: true,
                 child: Text(
-                  _pin.isEmpty ? ' ' : '●' * _pin.length,
+                  _pin.isEmpty ? ' ' : '•' * _pin.length,
                   style: theme.textTheme.titleLarge?.copyWith(letterSpacing: 8),
                 ),
               ),

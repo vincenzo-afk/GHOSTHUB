@@ -84,7 +84,7 @@ void main() {
     expect(find.textContaining('Too many attempts'), findsOneWidget);
     await tester.tap(find.widgetWithText(OutlinedButton, '2'));
     await tester.pump();
-    expect(find.text('●'), findsNothing);
+    expect(find.text('•'), findsNothing);
 
     await tester.pump(const Duration(seconds: 31));
     await type(tester, '2580');
