@@ -3,6 +3,13 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 1.8.0
+
+- The newest verification code is shown next to your address, ready to copy
+- Phone numbers: see when the other service is cheaper, and switch with one tap
+- Delete old inboxes automatically after 1, 7 or 30 days. This is off until you turn it on, and inboxes with a label are kept
+- Choose the length of made-up passwords and leave out symbols
+
 ## 1.7.0
 
 - Gmail addresses and phone numbers now work right away, without an API key
