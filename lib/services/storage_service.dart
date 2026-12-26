@@ -7,7 +7,6 @@ import '../config/app_config.dart';
 import '../models/account.dart';
 import '../models/mail_session.dart';
 import '../models/message.dart';
-import '../models/phone_order.dart';
 
 /// Service for secure storage of inboxes and preferences
 class StorageService {
@@ -89,49 +88,19 @@ class StorageService {
   static Future<void> storeApiKey(String storageKey, String? value) =>
       _storage.write(key: storageKey, value: value);
 
-  /// What phone numbers were ordered for, by service and order id
-  static Future<Map<String, String>> getPhoneTitles() async {
-    final value = await _storage.read(key: AppConfig.phoneTitlesKey);
-    return value == null
-        ? const {}
-        : Map<String, String>.from(json.decode(value) as Map);
+  /// The phone numbers ordered on this device as "service/order id", oldest
+  /// first. Versions before 1.9.0 stored a title with each.
+  static Future<List<String>> getPhoneOrders() async {
+    final value = await _storage.read(key: AppConfig.phoneNumbersKey);
+    if (value == null) return const [];
+    final data = json.decode(value);
+    return List<String>.from(data is Map ? data.keys : data as List);
   }
 
-  static Future<void> storePhoneTitles(Map<String, String> titles) =>
+  static Future<void> storePhoneOrders(List<String> orders) =>
       _storage.write(
-        key: AppConfig.phoneTitlesKey,
-        value: json.encode(titles),
-      );
-
-  static Future<Map<String, dynamic>> _getPhoneChoices() async {
-    final value = await _storage.read(key: AppConfig.phoneChoicesKey);
-    return value == null ? {} : json.decode(value) as Map<String, dynamic>;
-  }
-
-  /// The country and website last chosen at a phone service
-  static Future<(PhoneOption country, PhoneOption service)?> getPhoneChoice(
-    String provider,
-  ) async {
-    final choice = (await _getPhoneChoices())[provider];
-    if (choice == null) return null;
-    final [country, service] = choice as List;
-    return (
-      PhoneOption.fromJson(country as Map<String, dynamic>),
-      PhoneOption.fromJson(service as Map<String, dynamic>),
-    );
-  }
-
-  static Future<void> storePhoneChoice(
-    String provider,
-    PhoneOption country,
-    PhoneOption service,
-  ) async =>
-      _storage.write(
-        key: AppConfig.phoneChoicesKey,
-        value: json.encode({
-          ...await _getPhoneChoices(),
-          provider: [country, service],
-        }),
+        key: AppConfig.phoneNumbersKey,
+        value: json.encode(orders),
       );
 
   /// Read and deleted messages of services that cannot remember them
@@ -220,6 +189,18 @@ class StorageService {
     // Anything unexpected must not delete an inbox.
     return AppConfig.autoDeleteChoices.contains(value) ? value! : 0;
   }
+
+  static Future<String?> getPin() => _storage.read(key: AppConfig.pinKey);
+
+  /// Stores the PIN of the app lock; null removes it
+  static Future<void> storePin(String? pin) =>
+      _storage.write(key: AppConfig.pinKey, value: pin);
+
+  static Future<void> storeAutoCopyCodes(bool enabled) =>
+      _storage.write(key: AppConfig.autoCopyCodesKey, value: '$enabled');
+
+  static Future<bool> getAutoCopyCodes() async =>
+      await _storage.read(key: AppConfig.autoCopyCodesKey) == 'true';
 
   static Future<void> storeAutoCopy(bool enabled) =>
       _storage.write(key: AppConfig.autoCopyKey, value: '$enabled');

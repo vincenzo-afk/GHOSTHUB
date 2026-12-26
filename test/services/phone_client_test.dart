@@ -11,14 +11,7 @@ import 'package:http/testing.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  const country = PhoneOption(id: '1', name: 'United States');
-  const service = PhoneOption(id: '9', name: 'Acme');
-  const quote = PhoneQuote(
-    productId: '87',
-    country: country,
-    service: service,
-    maxCents: 24,
-  );
+  const offer = PhoneOffer(productId: '87', maxCents: 24);
 
   late List<http.Request> requests;
   late http.Response Function(http.Request) reply;
@@ -47,9 +40,13 @@ void main() {
       );
 
   group('SMSPool', () {
-    test('quotes and orders one number within the price', () async {
-      reply = (request) => request.url.path == '/request/price'
-          ? ok({'price': '0.24', 'high_price': '0.90'})
+    test('offers the cheapest number of each country and orders it', () async {
+      reply = (request) => request.url.path == '/request/pricing'
+          ? ok([
+              {'country': 16, 'pool': 3, 'price': '0.02'},
+              {'country': 16, 'pool': 7, 'price': '0.30'},
+              {'country': 8, 'pool': 3, 'price': '0.03'},
+            ])
           : ok({
               'success': 1,
               'number': 14155552671,
@@ -57,19 +54,21 @@ void main() {
               'expiration': 1790000000,
             });
       final pool = SmsPoolClient(client());
-      final priced = await pool.getQuote(country, service);
-      expect(priced.maxPrice, '0.24');
+      final offers = await pool.getOffers();
+      expect(
+        offers.map((offer) => (offer.productId, offer.maxPrice)),
+        [('16', '0.02'), ('8', '0.03')],
+      );
 
-      final order = await pool.order(priced, 'once');
+      final order = await pool.order(offers.first, 'once');
       expect(order.number, '+14155552671');
-      expect(order.title, 'Acme, United States');
       final sent = requests.last;
       expect(sent.headers['Idempotency-Key'], 'once');
       expect(sent.bodyFields, {
         'key': 'pool-key',
-        'country': '1',
-        'service': '9',
-        'max_price': '0.24',
+        'country': '16',
+        'service': '817',
+        'max_price': '0.02',
         'pricing_option': '0',
         'quantity': '1',
       });
@@ -113,18 +112,18 @@ void main() {
             'success': 0,
             'message': '<p>Pool <b>Foxtrot</b>: Insufficient balance</p>',
           }, 422);
-      await expectError(pool.order(quote, 'k'), 'is too low');
+      await expectError(pool.order(offer, 'k'), 'no money left');
       reply = (_) => ok({'success': 0, 'type': 'OUT_OF_STOCK'}, 422);
-      await expectError(pool.order(quote, 'k'), 'No number is available');
+      await expectError(pool.order(offer, 'k'), 'No number is available');
       reply = (_) => ok({'success': 0, 'type': 'INVALID_KEY'}, 401);
-      await expectError(pool.getBalance(), 'did not accept');
+      await expectError(pool.getOffers(), 'did not accept');
       // A refusal is final, so nothing was sent twice.
       expect(requests, hasLength(3));
     });
   });
 
   group('SMSCode', () {
-    test('orders the cheapest available product, rounded up', () async {
+    test('offers available numbers, with the price rounded up', () async {
       reply = (request) => request.url.path.endsWith('/products')
           ? ok({
               'success': true,
@@ -154,8 +153,8 @@ void main() {
               },
             });
       final code = SmsCodeClient(client());
-      final priced = await code.getQuote(country, service);
-      final order = await code.order(priced, 'once');
+      final offers = await code.getOffers();
+      final order = await code.order(offers.single, 'once');
       expect(order.number, '+6281234567891');
       expect(order.isWaiting, isTrue);
       expect(requests.last.headers['Authorization'], 'Bearer code-key');
@@ -191,7 +190,7 @@ void main() {
   test('repeats a purchase without an answer with the same key', () async {
     reply = (_) => throw http.ClientException('lost');
     await expectLater(
-      SmsCodeClient(client()).order(quote, 'once'),
+      SmsCodeClient(client()).order(offer, 'once'),
       throwsA(isA<OrderUncertainException>()),
     );
     expect(requests, hasLength(3));
@@ -199,13 +198,13 @@ void main() {
     expect(requests.map((r) => r.body).toSet(), hasLength(1));
 
     requests.clear();
-    await expectError(SmsCodeClient(client()).getBalance(), 'reach the service');
+    await expectError(SmsCodeClient(client()).getOffers(), 'reach the service');
     expect(requests, hasLength(1));
   });
 
   test('sends nothing without a key', () async {
     FlutterSecureStorage.setMockInitialValues({});
-    await expectError(SmsPoolClient(client()).getBalance(), 'Add your API key');
+    await expectError(SmsPoolClient(client()).getOffers(), 'Add your API key');
     expect(requests, isEmpty);
   });
 }

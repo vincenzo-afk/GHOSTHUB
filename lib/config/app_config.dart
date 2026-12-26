@@ -7,7 +7,17 @@ class AppConfig {
   static const String smsPoolHost = 'api.smspool.net';
   static const String smsCodeHost = 'api.smscode.gg';
   static const Duration phonePollingInterval = Duration(seconds: 5);
-  static const int maxPhoneTitles = 50;
+  static const int maxPhoneNumbers = 50;
+
+  /// What the services call a number for a website they do not list.
+  static const String smsPoolAnyService = '817';
+  static const String smsCodeAnyService = '683';
+
+  /// The most the app pays for one number, in US cents.
+  static const int maxPhoneCents = 10;
+
+  /// Countries tried at one service before the next service is used.
+  static const int phoneAttempts = 3;
 
   /// GitHub repository whose releases feed the in-app updater.
   static const String updateRepository = 'vincenzo-afk/GHOSTHUB';
@@ -25,6 +35,16 @@ class AppConfig {
 
   /// How long the address screen offers the newest verification code.
   static const Duration recentCodeAge = Duration(hours: 1);
+
+  static const int minPinLength = 4;
+  static const int maxPinLength = 8;
+
+  /// Wrong PINs before the next try has to wait for [pinPause].
+  static const int pinAttempts = 5;
+  static const Duration pinPause = Duration(seconds: 30);
+
+  /// How long the app may be hidden before it asks for the PIN again.
+  static const Duration lockDelay = Duration(minutes: 1);
 
   static const int maxRetryAttempts = 2;
   static const Duration timeoutDuration = Duration(seconds: 15);
@@ -44,6 +64,8 @@ class AppConfig {
   static const String pollingIntervalKey = 'polling_interval';
   static const String themeModeKey = 'theme_mode';
   static const String loadImagesKey = 'load_remote_images';
+  static const String pinKey = 'app_pin';
+  static const String autoCopyCodesKey = 'auto_copy_codes';
   static const String autoCopyKey = 'auto_copy_address';
   static const String autoDeleteKey = 'auto_delete_days';
   static const String textScaleKey = 'message_text_scale';
@@ -53,8 +75,7 @@ class AppConfig {
   static const String gmailMarksKey = 'gmail_marks';
   static const String smsPoolKeyKey = 'smspool_api_key';
   static const String smsCodeKeyKey = 'smscode_api_key';
-  static const String phoneTitlesKey = 'phone_titles';
-  static const String phoneChoicesKey = 'phone_choices';
+  static const String phoneNumbersKey = 'phone_titles';
 
   /// API keys of the project, by storage key. Release builds receive them from
   /// repository secrets; other builds have none and ask the user instead.

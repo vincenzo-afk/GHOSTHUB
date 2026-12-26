@@ -16,6 +16,12 @@ class OrderUncertainException extends ApiException {
             'same order is not paid twice.');
 }
 
+/// No number is left, or none at the wanted price.
+class NoNumberException extends ApiException {
+  const NoNumberException()
+      : super('No number is available right now. Try again later.');
+}
+
 /// Rents temporary phone numbers.
 abstract class PhoneClient {
   final http.Client _httpClient;
@@ -23,14 +29,12 @@ abstract class PhoneClient {
 
   PhoneClient(this._httpClient, this._keyName);
 
-  Future<String> getBalance();
-  Future<List<PhoneOption>> getCountries();
-  Future<List<PhoneOption>> getServices(PhoneOption country);
-  Future<PhoneQuote> getQuote(PhoneOption country, PhoneOption service);
+  /// Numbers that can receive messages from any website, one per country.
+  Future<List<PhoneOffer>> getOffers();
 
   /// Orders and pays for a number. Repeating a call with the same
   /// [idempotencyKey] never pays twice.
-  Future<PhoneOrder> order(PhoneQuote quote, String idempotencyKey);
+  Future<PhoneOrder> order(PhoneOffer offer, String idempotencyKey);
 
   /// Recent orders, newest first, with the messages they received.
   Future<List<PhoneOrder>> getOrders();
@@ -109,12 +113,13 @@ abstract class PhoneClient {
     final detail = htmlToText(
       '${(data is Map ? data['message'] : null) ?? (error is Map ? error['message'] : null) ?? ''}',
     );
+    if (type == 'OUT_OF_STOCK' || type == 'PRICE_NOT_FOUND') {
+      throw const NoNumberException();
+    }
     throw ApiException(
       switch (status) {
         _ when type.contains('BALANCE') || detail.contains('nsufficient bal') =>
-          'The balance at the service is too low for this number.',
-        _ when type == 'OUT_OF_STOCK' || type == 'PRICE_NOT_FOUND' =>
-          'No number is available for this choice right now.',
+          'There is no money left for new numbers right now.',
         401 || 403 => 'The service did not accept the API key.',
         429 => 'Too many requests. Wait a moment and try again.',
         >= 500 => 'The service is unavailable right now.',
@@ -129,15 +134,21 @@ abstract class PhoneClient {
       ? data.whereType<Map>().toList()
       : throw const ApiException('The service sent an invalid response.');
 
-  /// Rounds a price up to whole cents, so that it covers the real one.
-  static int _cents(dynamic price) {
-    final dollars = double.tryParse('$price');
-    if (dollars == null || dollars <= 0) {
-      throw const ApiException(
-        'No number is available for this choice right now.',
-      );
+  /// The cheapest offer of each product, with its price rounded up to whole
+  /// cents so that the limit covers it.
+  static List<PhoneOffer> _offers(Iterable<(dynamic id, dynamic price)> items) {
+    final cents = <String, int>{};
+    for (final (id, price) in items) {
+      final dollars = double.tryParse('$price');
+      if (id == null || dollars == null || dollars <= 0) continue;
+      final value = (dollars * 100 - 1e-6).ceil();
+      cents.update('$id', (old) => value < old ? value : old,
+          ifAbsent: () => value);
     }
-    return (dollars * 100 - 1e-6).ceil();
+    return [
+      for (final MapEntry(key: id, value: price) in cents.entries)
+        PhoneOffer(productId: id, maxCents: price),
+    ];
   }
 
   static String _number(dynamic value) {
@@ -149,11 +160,6 @@ abstract class PhoneClient {
     final text = value?.toString().trim() ?? '';
     return text.isEmpty || text == '0' ? null : text;
   }
-
-  /// Sorts by name; the services list their favourites first.
-  static List<PhoneOption> _sorted(Iterable<PhoneOption> options) =>
-      options.where((option) => option.name.isNotEmpty).toList()
-        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 }
 
 class SmsPoolClient extends PhoneClient {
@@ -176,46 +182,25 @@ class SmsPoolClient extends PhoneClient {
       );
 
   @override
-  Future<String> getBalance() async {
-    final data = await _post('/request/balance');
-    return data is Map ? '${data['balance']}' : '';
-  }
-
-  List<PhoneOption> _options(dynamic data) => PhoneClient._sorted([
-        for (final item in PhoneClient._list(data))
-          PhoneOption(id: '${item['ID']}', name: '${item['name'] ?? ''}'),
-      ]);
-
-  @override
-  Future<List<PhoneOption>> getCountries() async =>
-      _options(await _post('/country/retrieve_all'));
-
-  @override
-  Future<List<PhoneOption>> getServices(PhoneOption country) async =>
-      _options(await _post('/service/retrieve_all'));
-
-  @override
-  Future<PhoneQuote> getQuote(PhoneOption country, PhoneOption service) async {
+  Future<List<PhoneOffer>> getOffers() async {
     final data = await _post(
-      '/request/price',
-      fields: {'country': country.id, 'service': service.id},
+      '/request/pricing',
+      fields: {'service': AppConfig.smsPoolAnyService},
     );
-    return PhoneQuote(
-      productId: service.id,
-      country: country,
-      service: service,
-      maxCents: PhoneClient._cents(data is Map ? data['price'] : null),
-    );
+    return PhoneClient._offers([
+      for (final item in PhoneClient._list(data))
+        (item['country'], item['price']),
+    ]);
   }
 
   @override
-  Future<PhoneOrder> order(PhoneQuote quote, String idempotencyKey) async {
+  Future<PhoneOrder> order(PhoneOffer offer, String idempotencyKey) async {
     final data = await _post(
       '/purchase/sms',
       fields: {
-        'country': quote.country.id,
-        'service': quote.service.id,
-        'max_price': quote.maxPrice,
+        'country': offer.productId,
+        'service': AppConfig.smsPoolAnyService,
+        'max_price': offer.maxPrice,
         'pricing_option': '0',
         'quantity': '1',
       },
@@ -227,7 +212,6 @@ class SmsPoolClient extends PhoneClient {
     return PhoneOrder(
       id: '${data['order_id']}',
       number: PhoneClient._number(data['number']),
-      title: quote.title,
       status: PhoneOrderStatus.waiting,
       expiresAt: _date(data['expiration']),
     );
@@ -238,7 +222,7 @@ class SmsPoolClient extends PhoneClient {
     // Active orders come first and are more up to date than the history.
     final active = PhoneClient._list(await _post('/request/active'));
     final history = PhoneClient._list(
-      await _post('/request/history', fields: {'start': '0', 'length': '20'}),
+      await _post('/request/history', fields: {'start': '0', 'length': '100'}),
     );
     final orders = <String, PhoneOrder>{};
     for (final item in [...active, ...history]) {
@@ -254,7 +238,6 @@ class SmsPoolClient extends PhoneClient {
     return PhoneOrder(
       id: '${json['order_code']}',
       number: PhoneClient._number(json['phonenumber']),
-      title: [json['service'], json['short_name']].nonNulls.join(', '),
       status: code != null || message != null
           ? PhoneOrderStatus.received
           : json['status'] == 'pending'
@@ -302,64 +285,33 @@ class SmsCodeClient extends PhoneClient {
   }
 
   @override
-  Future<String> getBalance() async {
-    final data = await _request('/balance');
-    final balance = data is Map ? data['balance'] : null;
-    return balance is Map ? '${balance['amount']}' : '';
-  }
-
-  List<PhoneOption> _options(dynamic data) => PhoneClient._sorted([
-        for (final item in PhoneClient._list(data))
-          if (item['active'] != false)
-            PhoneOption(id: '${item['id']}', name: '${item['name'] ?? ''}'),
-      ]);
-
-  @override
-  Future<List<PhoneOption>> getCountries() async =>
-      _options(await _request('/catalog/countries'));
-
-  @override
-  Future<List<PhoneOption>> getServices(PhoneOption country) async => _options(
-        await _request('/catalog/services', query: {'country_id': country.id}),
-      );
-
-  @override
-  Future<PhoneQuote> getQuote(PhoneOption country, PhoneOption service) async {
-    final products = PhoneClient._list(
-      await _request(
-        '/catalog/products',
-        query: {
-          'country_id': country.id,
-          'platform_id': service.id,
-          'sort': 'price_asc',
-          'limit': '100',
-        },
-      ),
+  Future<List<PhoneOffer>> getOffers() async {
+    final products = await _request(
+      '/catalog/products',
+      query: {
+        'platform_id': AppConfig.smsCodeAnyService,
+        'sort': 'price_asc',
+        'limit': '100',
+      },
     );
-    final product = products
-        .where(
-          (item) =>
-              item['active'] != false &&
-              (int.tryParse('${item['available']}') ?? 0) > 0 &&
-              item['catalog_product_id'] != null,
-        )
-        .firstOrNull;
-    final price = product?['price'];
-    return PhoneQuote(
-      productId: '${product?['catalog_product_id']}',
-      country: country,
-      service: service,
-      maxCents: PhoneClient._cents(price is Map ? price['amount'] : null),
-    );
+    return PhoneClient._offers([
+      for (final item in PhoneClient._list(products))
+        if (item['active'] != false &&
+            (int.tryParse('${item['available']}') ?? 0) > 0)
+          (
+            item['catalog_product_id'],
+            item['price'] is Map ? item['price']['amount'] : null,
+          ),
+    ]);
   }
 
   @override
-  Future<PhoneOrder> order(PhoneQuote quote, String idempotencyKey) async {
+  Future<PhoneOrder> order(PhoneOffer offer, String idempotencyKey) async {
     final data = await _request(
       '/orders/create',
       body: {
-        'catalog_product_id': int.parse(quote.productId),
-        'max_price': quote.maxPrice,
+        'catalog_product_id': int.parse(offer.productId),
+        'max_price': offer.maxPrice,
         'quantity': 1,
       },
       idempotencyKey: idempotencyKey,
@@ -368,13 +320,13 @@ class SmsCodeClient extends PhoneClient {
     if (orders is! List || orders.firstOrNull is! Map) {
       throw const OrderUncertainException();
     }
-    return _order(orders.first as Map).withTitle(quote.title);
+    return _order(orders.first as Map);
   }
 
   @override
   Future<List<PhoneOrder>> getOrders() async => [
         for (final item in PhoneClient._list(
-          await _request('/orders', query: {'limit': '20'}),
+          await _request('/orders', query: {'limit': '100'}),
         ))
           _order(item),
       ];
@@ -387,7 +339,6 @@ class SmsCodeClient extends PhoneClient {
     return PhoneOrder(
       id: '${json['id']}',
       number: PhoneClient._number(json['phone_number']),
-      title: '',
       status: code != null || message != null
           ? PhoneOrderStatus.received
           : json['status'] == 'ACTIVE'
@@ -402,24 +353,4 @@ class SmsCodeClient extends PhoneClient {
   @override
   Future<void> cancel(PhoneOrder order) =>
       _request('/orders/cancel', body: {'id': int.parse(order.id)});
-}
-
-/// Asks [client] for the price of the same country and website that were
-/// chosen at another service. Returns null when it does not offer them.
-Future<PhoneQuote?> findSameQuote(
-  PhoneClient client,
-  PhoneOption country,
-  PhoneOption service,
-) async {
-  String simplify(String name) =>
-      name.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
-  PhoneOption? match(List<PhoneOption> options, PhoneOption wanted) => options
-      .where((option) => simplify(option.name) == simplify(wanted.name))
-      .firstOrNull;
-
-  final sameCountry = match(await client.getCountries(), country);
-  if (sameCountry == null) return null;
-  final sameService = match(await client.getServices(sameCountry), service);
-  if (sameService == null) return null;
-  return client.getQuote(sameCountry, sameService);
 }

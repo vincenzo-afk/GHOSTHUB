@@ -12,15 +12,13 @@ import '../services/storage_service.dart';
 import 'api_key_provider.dart';
 
 class PhoneState {
-  /// Balance in dollars as sent by the service, or null while unknown.
-  final String? balance;
+  /// The numbers ordered on this device, newest first.
   final List<PhoneOrder> orders;
   final bool isLoading;
   final bool isOrdering;
   final String? error;
 
   const PhoneState({
-    this.balance,
     this.orders = const [],
     this.isLoading = false,
     this.isOrdering = false,
@@ -29,14 +27,12 @@ class PhoneState {
 
   /// Keeps everything but the error, which belongs to one action.
   PhoneState copyWith({
-    String? balance,
     List<PhoneOrder>? orders,
     bool? isLoading,
     bool? isOrdering,
     String? error,
   }) =>
       PhoneState(
-        balance: balance ?? this.balance,
         orders: orders ?? this.orders,
         isLoading: isLoading ?? this.isLoading,
         isOrdering: isOrdering ?? this.isOrdering,
@@ -44,21 +40,30 @@ class PhoneState {
       );
 }
 
-/// The numbers a user rented from one phone service.
+typedef _Pending = ({String service, PhoneOffer offer, String key});
+
+/// Gets temporary phone numbers and the messages they receive.
 class PhoneNotifier extends StateNotifier<PhoneState> {
-  final PhoneClient _client;
-  final KeyedService _service;
+  /// The usable services by name, in the order they are tried.
+  final Map<String, PhoneClient> _clients;
+  final Random _random;
 
   Timer? _timer;
   bool _inForeground = true;
 
-  /// Orders made since the app was opened.
-  final Set<String> _orderedIds = {};
+  /// Orders made on this device as "service/order id", oldest first, with
+  /// what is known about them. Others order from the same account, and their
+  /// messages are none of this user's business.
+  final Map<String, PhoneOrder?> _own = {};
+  late final Future<void> _restored = _restore();
 
-  /// Keys of orders whose outcome is unknown, by what was ordered.
-  final Map<String, String> _openOrderKeys = {};
+  /// An order whose outcome is unknown. It is repeated before another one is
+  /// made, so that nothing is paid twice.
+  _Pending? _pending;
 
-  PhoneNotifier(this._client, this._service) : super(const PhoneState());
+  PhoneNotifier(this._clients, {Random? random})
+      : _random = random ?? Random.secure(),
+        super(const PhoneState());
 
   @override
   void dispose() {
@@ -66,43 +71,52 @@ class PhoneNotifier extends StateNotifier<PhoneState> {
     super.dispose();
   }
 
-  /// Loads the balance and the numbers with their messages.
+  Future<void> _restore() async {
+    try {
+      for (final id in await StorageService.getPhoneOrders()) {
+        _own.putIfAbsent(id, () => null);
+      }
+    } catch (_) {
+      // Only the numbers of this session are shown then.
+    }
+  }
+
+  Future<void> _save() async {
+    while (_own.length > AppConfig.maxPhoneNumbers) {
+      _own.remove(_own.keys.first);
+    }
+    try {
+      await StorageService.storePhoneOrders(_own.keys.toList());
+    } catch (_) {
+      // The number still works until the app closes.
+    }
+  }
+
+  List<PhoneOrder> get _orders => _own.values.nonNulls.toList().reversed.toList();
+
+  /// Loads the messages of the numbers.
   Future<void> refresh() async {
     if (!mounted || state.isLoading) return;
-    state = state.copyWith(isLoading: true);
+    state = state.copyWith(isLoading: true, error: state.error);
+    String? error;
     try {
-      final balance = await _client.getBalance();
-      final orders = await _loadOrders();
-      if (!mounted) return;
-      state = state.copyWith(balance: balance, orders: orders, isLoading: false);
+      await _load();
     } catch (e) {
-      if (!mounted) return;
-      state = state.copyWith(isLoading: false, error: describeError(e));
+      error = describeError(e);
     }
+    if (!mounted) return;
+    state = state.copyWith(orders: _orders, isLoading: false, error: error);
     _schedule();
   }
 
-  Future<List<PhoneOrder>> _loadOrders() async {
-    final orders = await _client.getOrders();
-    final titles = await _titles();
-    return [
-      for (final order in orders)
-        // Others order from a shared account too, and their messages are
-        // none of this user's business.
-        if (!_service.isShared ||
-            _orderedIds.contains(order.id) ||
-            titles.containsKey('${_service.name}/${order.id}'))
-          order.withTitle(
-            titles['${_service.name}/${order.id}'] ?? order.title,
-          ),
-    ];
-  }
-
-  static Future<Map<String, String>> _titles() async {
-    try {
-      return await StorageService.getPhoneTitles();
-    } catch (_) {
-      return const {};
+  Future<void> _load() async {
+    await _restored;
+    for (final MapEntry(key: service, value: client) in _clients.entries) {
+      if (!_own.keys.any((id) => id.startsWith('$service/'))) continue;
+      for (final order in await client.getOrders()) {
+        final id = '$service/${order.id}';
+        if (_own.containsKey(id)) _own[id] = order;
+      }
     }
   }
 
@@ -116,9 +130,9 @@ class PhoneNotifier extends StateNotifier<PhoneState> {
     }
     _timer = Timer(AppConfig.phonePollingInterval, () async {
       try {
-        final orders = await _loadOrders();
+        await _load();
         if (mounted) {
-          state = state.copyWith(orders: orders, error: state.error);
+          state = state.copyWith(orders: _orders, error: state.error);
         }
       } catch (_) {
         // The next check tries again.
@@ -137,67 +151,102 @@ class PhoneNotifier extends StateNotifier<PhoneState> {
     }
   }
 
-  /// Orders and pays for a number. Returns it, or null after a failure.
-  Future<PhoneOrder?> order(PhoneQuote quote) async {
+  /// Gets a new random number. Returns it, or null after a failure.
+  Future<PhoneOrder?> generate() async {
     if (state.isOrdering) return null;
     state = state.copyWith(isOrdering: true);
-    // The body has to match when a key is used again.
-    final subject = '${quote.productId}/${quote.country.id}/${quote.maxCents}';
-    final key = _openOrderKeys.putIfAbsent(subject, _newKey);
+    await _restored;
+    final replaced = [
+      for (final MapEntry(key: id, value: order) in _own.entries)
+        if (order != null && order.isWaiting) id,
+    ];
+
+    final (String, PhoneOrder) result;
     try {
-      final order = await _client.order(quote, key);
-      _openOrderKeys.remove(subject);
-      _orderedIds.add(order.id);
-      await _rememberTitle(order);
-      if (!mounted) return order;
-      state = state.copyWith(
-        isOrdering: false,
-        orders: [
-          order,
-          for (final other in state.orders)
-            if (other.id != order.id) other,
-        ],
-      );
-      unawaited(refresh());
-      return order;
-    } on OrderUncertainException catch (e) {
-      if (!mounted) return null;
-      await refresh();
-      if (mounted) state = state.copyWith(isOrdering: false, error: e.message);
+      result = await _order();
     } catch (e) {
-      _openOrderKeys.remove(subject);
       if (mounted) {
         state = state.copyWith(isOrdering: false, error: describeError(e));
       }
+      return null;
     }
-    return null;
+    final (service, order) = result;
+    _own['$service/${order.id}'] = order;
+    await _save();
+    if (!mounted) return order;
+    state = state.copyWith(isOrdering: false, orders: _orders);
+    _schedule();
+    unawaited(_giveBack(replaced));
+    return order;
   }
 
-  Future<void> _rememberTitle(PhoneOrder order) async {
-    try {
-      final titles = {
-        ...await _titles(),
-        '${_service.name}/${order.id}': order.title,
-      };
-      while (titles.length > AppConfig.maxPhoneTitles) {
-        titles.remove(titles.keys.first);
+  Future<(String, PhoneOrder)> _order() async {
+    final pending = _pending;
+    if (pending != null) {
+      try {
+        return await _send(pending);
+      } on OrderUncertainException {
+        rethrow;
+      } catch (_) {
+        // It was refused, so nothing was paid.
       }
-      await StorageService.storePhoneTitles(titles);
+    }
+
+    Object error = const NoNumberException();
+    for (final MapEntry(key: service, value: client) in _clients.entries) {
+      try {
+        final offers = [
+          for (final offer in await client.getOffers())
+            if (offer.maxCents <= AppConfig.maxPhoneCents) offer,
+        ]..shuffle(_random);
+        for (final offer in offers.take(AppConfig.phoneAttempts)) {
+          try {
+            return await _send((service: service, offer: offer, key: _newKey()));
+          } on NoNumberException {
+            // Another country may have one.
+          }
+        }
+      } on OrderUncertainException {
+        rethrow;
+      } catch (e) {
+        // The other service may still work.
+        error = e;
+      }
+    }
+    throw error;
+  }
+
+  Future<(String, PhoneOrder)> _send(_Pending order) async {
+    _pending = order;
+    try {
+      final number =
+          await _clients[order.service]!.order(order.offer, order.key);
+      _pending = null;
+      return (order.service, number);
+    } on OrderUncertainException {
+      rethrow;
     } catch (_) {
-      // The number is still shown, without what it was ordered for.
+      _pending = null;
+      rethrow;
     }
   }
 
-  /// Gives a number back. Returns whether the service accepted that.
-  Future<bool> cancel(PhoneOrder order) async {
-    try {
-      await _client.cancel(order);
-    } catch (e) {
-      if (mounted) state = state.copyWith(error: describeError(e));
-      return false;
+  /// Returns numbers that were replaced before they received a message, so
+  /// that they are not paid for.
+  Future<void> _giveBack(List<String> ids) async {
+    for (final id in ids) {
+      final order = _own[id];
+      if (order == null) continue;
+      try {
+        await _clients[id.split('/').first]!.cancel(order);
+      } catch (_) {
+        // The services refuse this at first; the number then ends by itself.
+        continue;
+      }
+      _own.remove(id);
     }
-    await refresh();
-    return true;
+    await _save();
+    if (mounted) state = state.copyWith(orders: _orders, error: state.error);
   }
 
   void clearError() => state = state.copyWith();
@@ -216,23 +265,15 @@ final phoneHttpClientProvider = Provider<http.Client>((ref) {
   return client;
 });
 
-final phoneClientProvider = Provider.family<PhoneClient, KeyedService>(
-  (ref, service) {
-    final httpClient = ref.watch(phoneHttpClientProvider);
-    return service == KeyedService.smsCode
-        ? SmsCodeClient(httpClient)
-        : SmsPoolClient(httpClient);
-  },
-);
-
-/// Starts over when the user changes the key of the service.
-final phoneProvider =
-    StateNotifierProvider.family<PhoneNotifier, PhoneState, KeyedService>(
-  (ref, service) {
-    final key = ref.watch(apiKeyProvider(service));
-    final notifier =
-        PhoneNotifier(ref.watch(phoneClientProvider(service)), service);
-    if (key != null) Future.microtask(notifier.refresh);
-    return notifier;
-  },
-);
+final phoneProvider = StateNotifierProvider<PhoneNotifier, PhoneState>((ref) {
+  final httpClient = ref.watch(phoneHttpClientProvider);
+  // SMSCode comes first because its numbers cost less.
+  final notifier = PhoneNotifier({
+    if (ref.watch(apiKeyProvider(KeyedService.smsCode)) != null)
+      KeyedService.smsCode.name: SmsCodeClient(httpClient),
+    if (ref.watch(apiKeyProvider(KeyedService.smsPool)) != null)
+      KeyedService.smsPool.name: SmsPoolClient(httpClient),
+  });
+  Future.microtask(notifier.refresh);
+  return notifier;
+});
