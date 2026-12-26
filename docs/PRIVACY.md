@@ -9,8 +9,7 @@ Ghosthub has no accounts, advertising or analytics, and no server of its own.
 | Inboxes, their passwords and labels, and settings | In the app: the device's secure storage |
 | Saved messages and blocked senders | In the app: the device's secure storage |
 | Mail of temporary Gmail addresses | Received by shared Gmail accounts of the Gmailnator service, and requested through RapidAPI |
-| SMS of free phone numbers | Public. OnlineSIM receives them and shows them to anyone on its website |
-| Private phone numbers and their SMS | Received and stored by SMSPool or SMSCode, under the account of the project, whose owner can see them. The app shows you only the numbers ordered on your device |
+| SMS of phone numbers | Public. OnlineSIM receives them and shows them to anyone on its website |
 | PIN of the app lock | In the app: the device's secure storage |
 | Sign-up details | Nowhere. They are made up on the device and not stored |
 | API keys you enter in an app you built yourself | In the app: the device's secure storage. Sent only to the service they belong to |
@@ -23,8 +22,9 @@ Ghosthub has no accounts, advertising or analytics, and no server of its own.
 - Deleting an inbox removes it from the device and asks the mail service to remove it. Messages saved in the app stay until they are removed from the saved messages.
 - With **Delete old inboxes** turned on, the app does this by itself when it opens, for inboxes past the age you chose. Inboxes with a label are kept.
 - Temporary Gmail messages cannot be deleted from the service. Deleting one hides it on the device.
-- The app hides messages that a free number received before you took it, because they were meant for others. Other people can read yours in the same way.
-- Private phone numbers are given to other people later. Do not use one for an account you want to keep.
+- The app hides messages that a phone number received before you took it, because they were meant for others. Other people can read yours in the same way.
+- Other people get the same phone numbers. Do not use one for an account you want to keep.
+- The SMS of your last 3 numbers are also kept in the app, in the device's secure storage, until you remove the number.
 - Blocking happens on the device. The mail service still receives the messages, and the sender is not told.
 
 The website shows this information in [`website/privacy.html`](../website/privacy.html). Keep both up to date.
