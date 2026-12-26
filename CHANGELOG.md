@@ -3,10 +3,14 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
-## 2.0.0
+## 2.1.0
 
-- Free phone numbers from 24 countries, each with its own SMS inbox. Anyone can read the SMS of a free number, so do not use one for anything important
-- Private phone numbers have their own button
+- All phone numbers are now free: press one button to get a random number from one of 24 countries, with its own SMS inbox. Anyone can read these SMS, so do not use a number for anything important
+- Paid phone numbers are gone
+- SMS you received stay in the app after a restart, and new ones are counted on the Phone tab
+- Delete all read messages at once, and show only messages with files
+- Choose which tab the app opens with
+- Fixed the app appearing twice in the list of recent apps
 - Copy, label or delete any inbox from the list without opening it
 - See what changed in each version in the settings
 
