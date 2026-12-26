@@ -25,9 +25,9 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 
 - Verification codes found in messages and copied with one tap, also from the address screen
 - A button for the link that confirms your email address
-- Search, sorting, and filters for unread messages and codes
+- Search, sorting, and filters for unread messages, codes and files
 - New codes copied by themselves, if you want that
-- Swipe to delete, delete everything from one sender, or long press to select several messages
+- Swipe to delete, delete everything from one sender or everything you have read, or long press to select several messages
 - Messages saved on the device stay readable and searchable after the inbox has expired
 - Blocked senders hidden from every inbox
 - Automatic checking with an alert for new mail in any of your inboxes while the app is open
@@ -35,9 +35,9 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 
 **Phone numbers**
 
-- Free random numbers from 24 countries, without an account
-- Private numbers, whose SMS are not public, paid from the balance of the project
-- Each number has its own inbox, with codes copied with one tap. The last 3 free numbers are kept
+- Free random numbers from 24 countries, without an account or payment
+- Each number has its own inbox, with codes copied with one tap. The last 3 numbers and their SMS are kept
+- A count of new SMS on the Phone tab
 
 **Privacy**
 
@@ -50,6 +50,7 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 **App**
 
 - Black and white design, light and dark
+- Opens on the tab you choose
 - Updates offered and installed from inside the Android app, with a list of what changed
 - Backup to move inboxes to another device
 
@@ -66,16 +67,15 @@ If the download is not available, no version has been released yet.
 
 ## API keys
 
-Some features use services that need an account. Released versions of the app contain the keys of the project, so users enter nothing. The keys come from [repository secrets](docs/RELEASING.md#api-keys) and are never in the source code. An app you build yourself has no keys and asks for yours under **Settings > API keys**.
+Temporary Gmail addresses use a service that needs an account. Released versions of the app contain the key of the project, so users enter nothing. The key comes from [repository secrets](docs/RELEASING.md#api-keys) and is never in the source code. An app you build yourself has no key and asks for yours under **Settings > API keys**.
 
 | Feature | Service | Notes |
 |---|---|---|
 | Temporary Gmail addresses | [Gmailnator on RapidAPI](https://rapidapi.com/johndevz/api/gmailnator) | The free plan allowed 50 requests a day in December 2026, shared by everyone who uses the key. Creating an address, refreshing its inbox and opening a message each use one, so these inboxes are only checked when you refresh them. |
-| Private phone numbers | [SMSPool](https://www.smspool.net/) or [SMSCode](https://smscode.gg/) | Each number is paid from the balance of the account the key belongs to. |
 
-Free phone numbers come from the public API of [OnlineSIM](https://onlinesim.io/openapi_docs/Onlinesim-API-UN/Onlinesim-API-UN-get-api-getfreelist), which needs no key.
+Phone numbers come from the public API of [OnlineSIM](https://onlinesim.io/openapi_docs/Onlinesim-API-UN/Onlinesim-API-UN-get-api-getfreelist), which needs no key.
 
-A key inside an APK can be extracted. Keep only a small balance on these accounts, and replace a key that is misused.
+A key inside an APK can be extracted. Replace it if it is misused.
 
 ## Documentation
 

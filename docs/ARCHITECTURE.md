@@ -6,8 +6,6 @@ The app is written in Flutter with [Riverpod](https://riverpod.dev/) for state. 
 flowchart TD
     UI[Screens and widgets] --> P[Providers]
     P --> C[ApiClient]
-    P --> N[PhoneClient]
-    N --> Q[SMSPool or SMSCode]
     P --> O[FreeNumberClient]
     O --> L[OnlineSIM]
     P --> S[StorageService]
@@ -62,19 +60,9 @@ List responses contain an excerpt only. The body is requested when a message is 
 
 ## Phone numbers
 
-There are two kinds, each with its own notifier.
+The numbers are free and public. `FreeNumberNotifier.take` picks a random country and number from `FreeNumberClient`, and prefers one that received a message in the last two days. It remembers the newest message at that moment and shows only later ones. The service lists only the latest messages, so the app stores what it has seen. Up to 3 numbers are kept, and they are checked every 8 seconds for 30 minutes after the last one was taken. The service answers a request for an unknown number with another number, so each answer is compared with what was asked.
 
-**Free numbers** are public. `FreeNumberNotifier.take` picks a random country and number from `FreeNumberClient`, and prefers one that received a message in the last two days. It remembers the newest message at that moment and shows only later ones. Up to 3 numbers are kept, and they are checked every 8 seconds for 30 minutes after the last one was taken. The service answers a request for an unknown number with another number, so each answer is compared with what was asked.
-
-**Private numbers** cost money. `PhoneNotifier.generate` orders a number that can receive messages from any website. It asks each `PhoneClient` for its offers, picks random countries among those that cost at most `AppConfig.maxPhoneCents`, and moves on to the next offer or service if one is not available.
-
-Ordering spends money, so it follows stricter rules than other requests:
-
-- The price limit is sent with the order.
-- Each order has an idempotency key. If the answer is lost, the order is repeated with the same key, which does not pay twice. If the result is still unknown, the next tap repeats that same order first.
-- A number that is still waiting is given back when a new one replaces it.
-
-The services keep the messages. The app stores only which orders were made on this device and shows nothing else, because all users of a release share one account. It asks for messages every 5 seconds, only while a number waits for one and the app is visible.
+## API keys
 
 `AppConfig.builtInKeys` holds the keys of a release build; without them, the app asks the user for a key.
 

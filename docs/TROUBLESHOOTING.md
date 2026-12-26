@@ -10,17 +10,11 @@
 
 **Messages from one sender are missing.** Check **Blocked senders** in the settings.
 
-**"The Gmail service did not accept the API key" or "The service did not accept the API key."** The key was replaced or its subscription ended. Install the latest version of the app. As the owner, see [API keys](RELEASING.md#api-keys).
+**"The Gmail service did not accept the API key."** The key was replaced or its subscription ended. Install the latest version of the app. As the owner, see [API keys](RELEASING.md#api-keys).
 
 **"The Gmail service allows no more requests right now."** The daily limit, which all users share, is used up. Try again the next day.
 
-**"There is no money left for new numbers right now."** Numbers are paid from the balance of the project at SMSPool and SMSCode. The owner has to add money first.
-
-**"No number is available right now."** Both services are out of cheap numbers. Try again later.
-
-**"The service did not confirm the order."** Try again before you close the app. The same order is not paid twice.
-
-**No SMS arrives on a phone number.** Many websites refuse free numbers because others used them before, and OnlineSIM hides the messages of banks and some other services. Get another number, or use a private one.
+**No SMS arrives on a phone number.** Many websites refuse free numbers because others used them before, and OnlineSIM hides the messages of banks and some other services. Get another number and try again.
 
 **"This number is no longer available."** OnlineSIM replaces its free numbers from time to time. Remove it and get another.
 

@@ -10,7 +10,7 @@ A release is published whenever `main` contains a version in `pubspec.yaml` that
 
 The [Release workflow](../.github/workflows/release.yml) then runs the checks, builds and signs `GhostHub.apk`, verifies the signature and creates the release `v1.2.0`. The website's download button follows on its own.
 
-Minor and patch numbers must stay below 100. To retry after a failure, run the workflow again from the Actions tab.
+Minor and patch numbers must stay below 100. After a failure, push a fix to `main` or run the workflow again from the Actions tab.
 
 ## How the app finds an update
 
@@ -49,12 +49,10 @@ keyPassword=your password
 
 ## API keys
 
-Releases contain the keys for Gmail addresses and phone numbers, so that users do not need any. The workflow reads them from three more repository secrets and stops without them:
+Releases contain the key for Gmail addresses, so that users do not need one. The workflow reads it from one more repository secret and stops without it:
 
 | Secret | Content |
 |---|---|
 | `GMAILNATOR_KEY` | RapidAPI key that is subscribed to Gmailnator |
-| `SMSPOOL_KEY` | SMSPool API key |
-| `SMSCODE_KEY` | SMSCode API token |
 
-Anyone can extract these keys from the APK, and everyone who uses the app orders numbers from your balance. Keep the balances small. To replace a key, create a new one at the service, run `gh secret set` with the name of the secret, and release a new version. Older versions stop working with that service.
+Anyone can extract this key from the APK. To replace it, create a new one at the service, run `gh secret set GMAILNATOR_KEY`, and release a new version. Older versions stop working with that service.
