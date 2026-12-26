@@ -15,4 +15,18 @@ void main() {
     }
     expect(usernames.length, greaterThan(450));
   });
+
+  test('passwords contain every allowed kind of character', () {
+    for (var length = 8; length <= 32; length++) {
+      final password = randomPassword(length: length);
+      expect(password, hasLength(length));
+      for (final kind in ['[a-z]', '[A-Z]', '[0-9]', r'[!@#$%^&*]']) {
+        expect(password, contains(RegExp(kind)));
+      }
+      expect(
+        randomPassword(length: length, symbols: false),
+        matches('^[a-zA-Z0-9]{$length}\$'),
+      );
+    }
+  });
 }

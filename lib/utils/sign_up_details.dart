@@ -52,3 +52,22 @@ class SignUpDetails {
 
   String get fullName => '$firstName $lastName';
 }
+
+/// A random password with every kind of character that is allowed.
+String randomPassword({int length = 16, bool symbols = true, Random? random}) {
+  final source = random ?? Random.secure();
+  final groups = [
+    'abcdefghijklmnopqrstuvwxyz',
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    '0123456789',
+    if (symbols) r'!@#$%^&*',
+  ];
+  String pick(String from) => from[source.nextInt(from.length)];
+
+  final all = groups.join();
+  final characters = [
+    for (final group in groups) pick(group),
+    for (var i = groups.length; i < length; i++) pick(all),
+  ]..shuffle(source);
+  return characters.join();
+}

@@ -17,6 +17,8 @@ class SignUpScreen extends ConsumerStatefulWidget {
 class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   late SignUpDetails _details;
   late String _password;
+  int _length = 16;
+  bool _symbols = true;
 
   @override
   void initState() {
@@ -26,8 +28,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   void _generate() {
     _details = SignUpDetails.random();
-    _password = ref.read(apiClientProvider).generateRandomPassword();
+    _newPassword();
   }
+
+  void _newPassword() =>
+      _password = randomPassword(length: _length, symbols: _symbols);
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +65,31 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 trailing: const Icon(Icons.copy, size: 18),
                 onTap: () => copyText(context, value, '$label copied'),
               ),
+            const SizedBox(height: 8),
+            Text('Password length: $_length'),
+            Slider(
+              value: _length.toDouble(),
+              min: 8,
+              max: 32,
+              divisions: 24,
+              semanticFormatterCallback: (value) =>
+                  '${value.round()} characters',
+              onChanged: (value) => setState(() {
+                if (value.round() == _length) return;
+                _length = value.round();
+                _newPassword();
+              }),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Symbols in the password'),
+              subtitle: const Text('Turn off if a website refuses them'),
+              value: _symbols,
+              onChanged: (value) => setState(() {
+                _symbols = value;
+                _newPassword();
+              }),
+            ),
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: () => setState(_generate),

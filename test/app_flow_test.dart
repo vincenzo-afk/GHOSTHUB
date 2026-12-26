@@ -10,6 +10,7 @@ import 'package:ghosthub/models/message.dart';
 import 'package:ghosthub/providers/account_provider.dart';
 import 'package:ghosthub/providers/update_provider.dart';
 import 'package:ghosthub/services/update_service.dart';
+import 'package:ghosthub/widgets/ui_helpers.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mockito/mockito.dart';
@@ -67,7 +68,6 @@ void main() {
     tester.view.physicalSize = const Size(390, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    when(api.generateRandomPassword()).thenReturn('Secret-1');
     await start(tester);
     await tester.tap(find.text('Generate Email'));
     await tester.pumpAndSettle();
@@ -79,8 +79,54 @@ void main() {
     await tester.tap(find.text('Sign-up details'));
     await tester.pumpAndSettle();
     expect(find.text('a@example.com'), findsOneWidget);
-    expect(find.text('Secret-1'), findsOneWidget);
     expect(find.text('Date of birth'), findsOneWidget);
+
+    String password() => (tester
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Password'))
+            .subtitle! as Text)
+        .data!;
+    expect(password(), hasLength(16));
+    await tester.tap(find.text('Symbols in the password'));
+    await tester.pumpAndSettle();
+    expect(password(), matches(r'^[a-zA-Z0-9]{16}$'));
+  });
+
+  testWidgets('offers the newest code next to the address', (tester) async {
+    Message mail(String id, String code, Duration age) => Message.fromJson({
+          'id': id,
+          'from': {'address': 'hi@acme.com', 'name': 'Acme'},
+          'subject': 'Your code is $code',
+          'createdAt': DateTime.now().subtract(age).toIso8601String(),
+        });
+    when(api.getMessages()).thenAnswer(
+      (_) async => [
+        mail('1', '111111', const Duration(minutes: 9)),
+        mail('2', '222222', const Duration(minutes: 2)),
+        mail('3', '333333', const Duration(hours: 2)),
+      ],
+    );
+    await start(tester);
+    await tester.tap(find.text('Generate Email'));
+    await tester.pumpAndSettle();
+    expect(find.text('Code from Acme'), findsOneWidget);
+    expect(find.widgetWithText(CodeButton, '222222'), findsOneWidget);
+  });
+
+  testWidgets('asks before it turns on deleting old inboxes', (tester) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester);
+    await tester.tap(find.text('Settings').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Never'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('After 7 days').last);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('older than 7 days'), findsOneWidget);
+    await tester.tap(find.text('Turn on'));
+    await tester.pumpAndSettle();
+    expect(find.text('After 7 days'), findsOneWidget);
   });
 
   testWidgets('back ends a selection before it leaves the inbox', (
