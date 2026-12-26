@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../config/app_config.dart';
 import '../models/account.dart';
+import '../models/free_number.dart';
 import '../models/mail_session.dart';
 import '../models/message.dart';
 
@@ -87,6 +88,21 @@ class StorageService {
   /// Stores an API key of the user; null removes it
   static Future<void> storeApiKey(String storageKey, String? value) =>
       _storage.write(key: storageKey, value: value);
+
+  static Future<void> storeFreeNumbers(List<FreeNumber> numbers) =>
+      _storage.write(
+        key: AppConfig.freeNumbersKey,
+        value: json.encode([for (final number in numbers) number.toJson()]),
+      );
+
+  static Future<List<FreeNumber>> getFreeNumbers() async {
+    final value = await _storage.read(key: AppConfig.freeNumbersKey);
+    return [
+      if (value != null)
+        for (final item in json.decode(value) as List)
+          FreeNumber.fromJson(item as Map<String, dynamic>),
+    ];
+  }
 
   /// The phone numbers ordered on this device as "service/order id", oldest
   /// first. Versions before 1.9.0 stored a title with each.
