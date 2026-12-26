@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/message.dart';
 import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
+import '../providers/saved_messages_provider.dart';
+import '../services/api_exception.dart';
 import '../widgets/empty_state_widget.dart';
 import '../widgets/message_list_item.dart';
 import '../widgets/ui_helpers.dart';
@@ -61,6 +63,43 @@ class MailboxScreenState extends ConsumerState<MailboxScreen> {
     }
   }
 
+  /// Keeps the selected messages on the device.
+  Future<void> _saveSelected(List<Message> visible) async {
+    final ids = [
+      for (final message in visible)
+        if (_selected.contains(message.id)) message.id,
+    ];
+    setState(_selected.clear);
+    final messages = ref.read(messagesProvider.notifier);
+    final saved = ref.read(savedMessagesProvider.notifier);
+    var count = 0;
+    String? error;
+    // The newest is saved last, because the last one is listed first.
+    for (final id in ids.reversed) {
+      final message = await messages.getMessage(id);
+      if (!mounted) return;
+      if (message == null) {
+        error = 'Some messages could not be saved.';
+        continue;
+      }
+      try {
+        await saved.save(message);
+        count++;
+      } catch (e) {
+        error = describeError(e);
+        break;
+      }
+    }
+    if (!mounted) return;
+    showMessage(
+      context,
+      error ??
+          (count == 1
+              ? 'Saved on this device'
+              : '$count messages saved on this device'),
+    );
+  }
+
   AppBar _buildSelectionBar(List<Message> visible) => AppBar(
     leading: IconButton(
       icon: const Icon(Icons.close),
@@ -76,6 +115,11 @@ class MailboxScreenState extends ConsumerState<MailboxScreen> {
             () => setState(
               () => _selected.addAll([for (final m in visible) m.id]),
             ),
+      ),
+      IconButton(
+        icon: const Icon(Icons.bookmark_add_outlined),
+        tooltip: 'Save selected',
+        onPressed: () => _saveSelected(visible),
       ),
       IconButton(
         icon: const Icon(Icons.mark_email_read_outlined),

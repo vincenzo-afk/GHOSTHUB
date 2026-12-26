@@ -388,4 +388,29 @@ void main() {
     verifyNever(api.deleteMessage('b'));
     expect(find.text('Second'), findsOneWidget);
   });
+
+  testWidgets('saves the selected messages', (tester) async {
+    when(api.getMessage('a')).thenAnswer((_) async => message('a', 'First'));
+    when(api.getMessage('b')).thenThrow(Exception('offline'));
+    await pump(
+      tester,
+      MessagesState(messages: [message('a', 'First'), message('b', 'Second')]),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(MailboxScreen)),
+    );
+    await tester.longPress(find.text('First'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save selected'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved on this device'), findsOneWidget);
+    expect(container.read(savedMessagesProvider).single.id, 'a');
+
+    await tester.longPress(find.text('Second'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save selected'));
+    await tester.pumpAndSettle();
+    expect(find.text('Some messages could not be saved.'), findsOneWidget);
+    expect(container.read(savedMessagesProvider), hasLength(1));
+  });
 }
