@@ -5,12 +5,14 @@ import '../config/app_config.dart';
 import '../providers/account_provider.dart';
 import '../providers/api_key_provider.dart';
 import '../providers/blocked_senders_provider.dart';
+import '../providers/lock_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/update_provider.dart';
 import '../services/api_exception.dart';
 import '../widgets/api_key_dialog.dart';
 import '../widgets/ui_helpers.dart';
 import '../widgets/update_card.dart';
+import 'lock_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -79,6 +81,15 @@ class SettingsScreen extends ConsumerWidget {
             value: settings.autoCopy,
             onChanged: notifier.setAutoCopy,
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Copy new codes'),
+            subtitle: const Text(
+              'As soon as they arrive, replacing what you copied before',
+            ),
+            value: settings.autoCopyCodes,
+            onChanged: notifier.setAutoCopyCodes,
+          ),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Delete old inboxes'),
@@ -94,6 +105,8 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const _BlockedSendersTile(),
+          const _Heading('Security'),
+          const _AppLockTile(),
           if (keyedServices.isNotEmpty) ...[
             const _Heading('API keys'),
             const Text(
@@ -332,6 +345,49 @@ class _RestoreDialogState extends State<_RestoreDialog> {
           ),
         ],
       );
+}
+
+class _AppLockTile extends ConsumerWidget {
+  const _AppLockTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('App lock'),
+        subtitle: const Text(
+          'Ask for a PIN when the app opens or was away for a minute',
+        ),
+        value: ref.watch(lockProvider.select((lock) => lock.hasPin)),
+        onChanged: (enabled) => _set(context, ref, enabled: enabled),
+      );
+
+  Future<void> _set(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool enabled,
+  }) async {
+    final navigator = Navigator.of(context);
+    String? pin;
+    if (enabled) {
+      pin = await navigator.push(
+        MaterialPageRoute<String>(builder: (_) => const NewPinScreen()),
+      );
+      if (pin == null) return;
+    } else {
+      final confirmed = await navigator.push(
+        MaterialPageRoute<bool>(builder: (_) => const ConfirmPinScreen()),
+      );
+      if (confirmed != true) return;
+    }
+    String result;
+    try {
+      await ref.read(lockProvider.notifier).setPin(pin);
+      result = enabled ? 'App lock is on' : 'App lock is off';
+    } catch (_) {
+      result = 'This could not be saved on this device.';
+    }
+    if (context.mounted) showMessage(context, result);
+  }
 }
 
 class _BlockedSendersTile extends ConsumerWidget {

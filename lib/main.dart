@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'providers/settings_provider.dart';
 import 'screens/app_shell.dart';
+import 'screens/lock_screen.dart';
 import 'theme.dart';
 
 void main() {
@@ -20,6 +21,7 @@ class GhosthubApp extends ConsumerWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ref.watch(settingsProvider.select((s) => s.themeMode)),
+      builder: (_, child) => LockGate(child: child!),
       home: const AppShell(),
     );
   }
