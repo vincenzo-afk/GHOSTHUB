@@ -17,11 +17,12 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 - Temporary Gmail addresses, ready to use
 - Variations of your own Gmail address that all reach your normal inbox
 - Copy, share or show an address as a QR code, or copy new ones automatically
-- Made-up sign-up details: name, username, birth date and a strong password
+- Made-up sign-up details: name, username, birth date and a strong password, with or without symbols
+- Old inboxes deleted automatically, if you want that
 
 **Inbox**
 
-- Verification codes found in messages and copied with one tap
+- Verification codes found in messages and copied with one tap, also from the address screen
 - A button for the link that confirms your email address
 - Search, sorting, and filters for unread messages and codes
 - Swipe to delete, or long press to select several messages
@@ -33,6 +34,7 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 **Phone numbers**
 
 - Rent a temporary number and read its SMS in the app, without an account
+- Prices compared between two services
 - The highest price is shown and confirmed before you pay
 - Codes copied with one tap, and numbers canceled from the app
 - Your last country and app are remembered for each service

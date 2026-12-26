@@ -40,6 +40,8 @@ flowchart TD
 
 A temporary Gmail address is a third kind of inbox, created by `GmailClient`. The service limits requests per day, so `isCheckedManually` excludes these inboxes from all automatic checks, and failed requests are not repeated. The service also gives each message a new id in every response and cannot mark or delete messages. `GmailClient` therefore derives stable ids and remembers read and deleted messages in storage.
 
+`deleteOldInboxes` runs when the app opens or returns. It skips inboxes with a label and those without a creation date, and keeps an inbox that the service could not delete.
+
 ## Messages
 
 `MessagesNotifier` loads the list, checks for new mail on a timer and keeps opened messages in memory.
@@ -65,6 +67,8 @@ Ordering spends money, so it follows stricter rules than other requests:
 - The user confirms a highest price, which is sent with the order.
 - Each order has an idempotency key. If the answer is lost, the order is repeated with the same key, which does not pay twice.
 - If the result is still unknown, the app says so instead of reporting a failure.
+
+After a price is loaded, `findSameQuote` looks for the same country and website at the other service by name. The screen offers that service only if it is cheaper, or if the chosen one has no number. Nothing is ordered by comparing.
 
 Orders are checked every 5 seconds, only while a number waits for an SMS and the app is visible.
 

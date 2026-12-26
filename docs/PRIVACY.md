@@ -20,6 +20,7 @@ Ghosthub has no accounts, advertising or analytics, and no server of its own.
 - Addresses on the fallback service have no password. Anyone who knows the address can read its mail. The app marks these inboxes, and the website uses only this kind.
 - Images in messages can tell the sender that you opened them, so they load only after you allow it.
 - Deleting an inbox removes it from the device and asks the mail service to remove it. Messages saved in the app stay until they are removed from the saved messages.
+- With **Delete old inboxes** turned on, the app does this by itself when it opens, for inboxes past the age you chose. Inboxes with a label are kept.
 - Temporary Gmail messages cannot be deleted from the service. Deleting one hides it on the device.
 - Rented phone numbers are given to other people later. Do not use one for an account you want to keep.
 - Blocking happens on the device. The mail service still receives the messages, and the sender is not told.

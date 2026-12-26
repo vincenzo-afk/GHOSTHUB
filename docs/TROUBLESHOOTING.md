@@ -6,6 +6,8 @@
 
 **Messages disappear.** The mail services delete messages after a while. If the inbox says that messages are kept for 1 hour, save what you need before then with the bookmark button. An open message shows when it expires.
 
+**An inbox disappeared.** Check **Delete old inboxes** in the settings. Give an inbox a label to keep it.
+
 **Messages from one sender are missing.** Check **Blocked senders** in the settings.
 
 **"The Gmail service did not accept the API key" or "The service did not accept the API key."** The key was replaced or its subscription ended. Install the latest version of the app. As the owner, see [API keys](RELEASING.md#api-keys).
