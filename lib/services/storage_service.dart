@@ -210,6 +210,17 @@ class StorageService {
     return (value ?? 1).clamp(AppConfig.minTextScale, AppConfig.maxTextScale);
   }
 
+  static Future<void> storeAutoDeleteDays(int days) =>
+      _storage.write(key: AppConfig.autoDeleteKey, value: '$days');
+
+  static Future<int> getAutoDeleteDays() async {
+    final value = int.tryParse(
+      await _storage.read(key: AppConfig.autoDeleteKey) ?? '',
+    );
+    // Anything unexpected must not delete an inbox.
+    return AppConfig.autoDeleteChoices.contains(value) ? value! : 0;
+  }
+
   static Future<void> storeAutoCopy(bool enabled) =>
       _storage.write(key: AppConfig.autoCopyKey, value: '$enabled');
 

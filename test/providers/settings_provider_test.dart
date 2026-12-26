@@ -15,6 +15,7 @@ void main() {
     await notifier.setLoadImages(true);
     await notifier.setAutoCopy(true);
     await notifier.setTextScale(1.4);
+    await notifier.setAutoDeleteDays(7);
 
     final restarted = SettingsNotifier();
     await pumpEventQueue();
@@ -24,9 +25,11 @@ void main() {
     expect(restarted.state.loadImages, isTrue);
     expect(restarted.state.autoCopy, isTrue);
     expect(restarted.state.textScale, 1.4);
+    expect(restarted.state.autoDeleteDays, 7);
 
     await restarted.resetToDefaults();
     expect(restarted.state.pollingEnabled, isTrue);
+    expect(restarted.state.autoDeleteDays, 0);
     expect(restarted.state.textScale, 1);
   });
 
@@ -35,11 +38,13 @@ void main() {
       'polling_interval': '99999',
       'theme_mode': 'pink',
       'message_text_scale': 'huge',
+      'auto_delete_days': '-3',
     });
     final notifier = SettingsNotifier();
     await pumpEventQueue();
     expect(notifier.state.pollingInterval, 300);
     expect(notifier.state.themeMode, ThemeMode.system);
+    expect(notifier.state.autoDeleteDays, 0);
     expect(notifier.state.textScale, 1);
   });
 

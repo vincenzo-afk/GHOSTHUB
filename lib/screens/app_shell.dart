@@ -7,6 +7,7 @@ import '../providers/account_provider.dart';
 import '../providers/messages_provider.dart';
 import '../providers/other_inboxes_provider.dart';
 import '../providers/update_provider.dart';
+import '../widgets/ui_helpers.dart';
 import 'home_screen.dart';
 import 'mailbox_screen.dart';
 import 'message_detail_screen.dart';
@@ -38,11 +39,15 @@ class _AppShellState extends ConsumerState<AppShell> {
         ref.read(messagesProvider.notifier).setForeground(true);
         ref.read(otherInboxesProvider.notifier).setForeground(true);
         ref.read(updateProvider.notifier).checkInBackground();
+        _deleteOldInboxes();
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(accountProvider.notifier).loadStoredAccount();
+      ref
+          .read(accountProvider.notifier)
+          .loadStoredAccount()
+          .then((_) => _deleteOldInboxes());
       ref.read(updateProvider.notifier).checkInBackground();
     });
   }
@@ -51,6 +56,16 @@ class _AppShellState extends ConsumerState<AppShell> {
   void dispose() {
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  Future<void> _deleteOldInboxes() async {
+    if (!mounted) return;
+    final count = await ref.read(accountProvider.notifier).deleteOldInboxes();
+    if (count == 0 || !mounted) return;
+    showMessage(
+      context,
+      count == 1 ? '1 old inbox deleted' : '$count old inboxes deleted',
+    );
   }
 
   void _select(int tab) => setState(() => _tab = tab);

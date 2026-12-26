@@ -20,6 +20,12 @@ class AppConfig {
   static const int maxInboxes = 10;
   static const int maxSavedMessages = 50;
 
+  /// Choices for deleting old inboxes, in days; 0 keeps them.
+  static const List<int> autoDeleteChoices = [0, 1, 7, 30];
+
+  /// How long the address screen offers the newest verification code.
+  static const Duration recentCodeAge = Duration(hours: 1);
+
   static const int maxRetryAttempts = 2;
   static const Duration timeoutDuration = Duration(seconds: 15);
 
@@ -39,6 +45,7 @@ class AppConfig {
   static const String themeModeKey = 'theme_mode';
   static const String loadImagesKey = 'load_remote_images';
   static const String autoCopyKey = 'auto_copy_address';
+  static const String autoDeleteKey = 'auto_delete_days';
   static const String textScaleKey = 'message_text_scale';
   static const String savedMessagesKey = 'saved_messages';
   static const String blockedSendersKey = 'blocked_senders';

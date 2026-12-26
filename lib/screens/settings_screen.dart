@@ -79,6 +79,20 @@ class SettingsScreen extends ConsumerWidget {
             value: settings.autoCopy,
             onChanged: notifier.setAutoCopy,
           ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Delete old inboxes'),
+            subtitle: const Text('Inboxes with a label are kept'),
+            trailing: DropdownButton<int>(
+              value: settings.autoDeleteDays,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final days in AppConfig.autoDeleteChoices)
+                  DropdownMenuItem(value: days, child: Text(_ageLabel(days))),
+              ],
+              onChanged: (days) => _setAutoDelete(context, notifier, days!),
+            ),
+          ),
           const _BlockedSendersTile(),
           if (keyedServices.isNotEmpty) ...[
             const _Heading('API keys'),
@@ -128,6 +142,32 @@ class SettingsScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  static String _ageLabel(int days) => switch (days) {
+        0 => 'Never',
+        1 => 'After 1 day',
+        _ => 'After $days days',
+      };
+
+  Future<void> _setAutoDelete(
+    BuildContext context,
+    SettingsNotifier notifier,
+    int days,
+  ) async {
+    if (days > 0) {
+      final confirmed = await confirm(
+        context,
+        title: 'Delete old inboxes?',
+        message: 'When you open the app, inboxes without a label that are '
+            'older than ${days == 1 ? '1 day' : '$days days'} are deleted for '
+            'good, with all their messages. This includes the ones you '
+            'already have.',
+        action: 'Turn on',
+      );
+      if (!confirmed) return;
+    }
+    await notifier.setAutoDeleteDays(days);
   }
 
   Future<void> _deleteInboxes(BuildContext context, WidgetRef ref) async {

@@ -20,6 +20,9 @@ class SettingsState {
   /// Size of message text relative to the system text size.
   final double textScale;
 
+  /// Age in days at which inboxes without a label are deleted; 0 keeps them.
+  final int autoDeleteDays;
+
   const SettingsState({
     this.pollingEnabled = true,
     this.pollingInterval = AppConfig.defaultPollingInterval,
@@ -27,6 +30,7 @@ class SettingsState {
     this.loadImages = false,
     this.autoCopy = false,
     this.textScale = 1,
+    this.autoDeleteDays = 0,
   });
 
   SettingsState copyWith({
@@ -36,6 +40,7 @@ class SettingsState {
     bool? loadImages,
     bool? autoCopy,
     double? textScale,
+    int? autoDeleteDays,
   }) {
     return SettingsState(
       pollingEnabled: pollingEnabled ?? this.pollingEnabled,
@@ -44,6 +49,7 @@ class SettingsState {
       loadImages: loadImages ?? this.loadImages,
       autoCopy: autoCopy ?? this.autoCopy,
       textScale: textScale ?? this.textScale,
+      autoDeleteDays: autoDeleteDays ?? this.autoDeleteDays,
     );
   }
 }
@@ -58,13 +64,22 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
 
   Future<void> _loadSettings() async {
     try {
-      final (enabled, interval, theme, images, autoCopy, textScale) = await (
+      final (
+        enabled,
+        interval,
+        theme,
+        images,
+        autoCopy,
+        textScale,
+        autoDeleteDays,
+      ) = await (
         StorageService.getPollingEnabled(),
         StorageService.getPollingInterval(),
         StorageService.getThemeMode(),
         StorageService.getLoadImages(),
         StorageService.getAutoCopy(),
         StorageService.getTextScale(),
+        StorageService.getAutoDeleteDays(),
       ).wait;
       // A change made while loading is newer than what was stored.
       if (!mounted || _changed) return;
@@ -75,6 +90,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         loadImages: images,
         autoCopy: autoCopy,
         textScale: textScale,
+        autoDeleteDays: autoDeleteDays,
       );
     } catch (_) {
       // Defaults stay in use when storage is unavailable.
@@ -119,6 +135,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         () => StorageService.storeTextScale(scale),
       );
 
+  Future<void> setAutoDeleteDays(int days) => _apply(
+        state.copyWith(autoDeleteDays: days),
+        () => StorageService.storeAutoDeleteDays(days),
+      );
+
   /// Resets all settings to defaults
   Future<void> resetToDefaults() async {
     const defaults = SettingsState();
@@ -128,6 +149,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await setLoadImages(defaults.loadImages);
     await setAutoCopy(defaults.autoCopy);
     await setTextScale(defaults.textScale);
+    await setAutoDeleteDays(defaults.autoDeleteDays);
   }
 
   Future<void> _apply(SettingsState next, Future<void> Function() save) async {

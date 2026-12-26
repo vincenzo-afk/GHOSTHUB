@@ -41,6 +41,63 @@ void main() {
     expect(restarted.state.activeInbox!.password, 'secret');
   });
 
+  group('deleteOldInboxes', () {
+    final now = DateTime.utc(2026, 12, 26);
+    MailSession aged(String id, int? days, {String label = ''}) => MailSession(
+          provider: MailProvider.primary,
+          label: label,
+          account: Account.fromJson({
+            'id': id,
+            'address': '$id@example.com',
+            if (days != null)
+              'createdAt':
+                  now.subtract(Duration(days: days)).toIso8601String(),
+          }),
+        );
+
+    Future<AccountNotifier> load(String? setting) async {
+      FlutterSecureStorage.setMockInitialValues({
+        if (setting != null) 'auto_delete_days': setting,
+        'active_inbox': 'old',
+        'inboxes': json.encode([
+          aged('old', 9),
+          aged('new', 2),
+          aged('labelled', 9, label: 'Shop'),
+          aged('undated', null),
+          aged('failing', 9),
+        ]),
+      });
+      when(api.deleteInbox(any)).thenAnswer((call) async {
+        final inbox = call.positionalArguments.first as MailSession;
+        if (inbox.id == 'failing') throw const ApiException('offline');
+      });
+      final notifier = AccountNotifier(api);
+      await notifier.loadStoredAccount();
+      return notifier;
+    }
+
+    test('does nothing unless it is turned on', () async {
+      final notifier = await load(null);
+      expect(await notifier.deleteOldInboxes(now: now), 0);
+      expect(notifier.state.inboxes, hasLength(5));
+      verifyNever(api.deleteInbox(any));
+    });
+
+    test('deletes only old inboxes without a label', () async {
+      final notifier = await load('7');
+      expect(await notifier.deleteOldInboxes(now: now), 1);
+      expect(
+        notifier.state.inboxes.map((inbox) => inbox.id),
+        ['new', 'labelled', 'undated', 'failing'],
+      );
+      expect(notifier.state.account!.id, 'new');
+
+      final restarted = AccountNotifier(api);
+      await restarted.loadStoredAccount();
+      expect(restarted.state.inboxes, hasLength(4));
+    });
+  });
+
   test('migrates the inbox saved by version 1.0.0', () async {
     FlutterSecureStorage.setMockInitialValues({
       'account_id': 'old',

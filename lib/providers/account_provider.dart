@@ -229,6 +229,50 @@ class AccountNotifier extends StateNotifier<AccountState> {
     return kept.isEmpty;
   }
 
+  /// Deletes the inboxes that are older than the user wants to keep them, and
+  /// returns how many. Inboxes with a label are kept.
+  Future<int> deleteOldInboxes({DateTime? now}) async {
+    final int days;
+    try {
+      days = await StorageService.getAutoDeleteDays();
+    } catch (_) {
+      return 0;
+    }
+    if (days == 0 || !mounted || state.isLoading) return 0;
+    final limit = (now ?? DateTime.now()).subtract(Duration(days: days));
+
+    final deleted = <String>{};
+    for (final inbox in state.inboxes) {
+      final createdAt = inbox.account.createdAt;
+      // Without a known date the age is unknown.
+      final isDated = createdAt.millisecondsSinceEpoch > 0;
+      if (inbox.label.isNotEmpty || !isDated || createdAt.isAfter(limit)) {
+        continue;
+      }
+      try {
+        await _apiClient.deleteInbox(inbox);
+        deleted.add(inbox.id);
+      } catch (_) {
+        // Tried again the next time.
+      }
+      if (!mounted) return 0;
+    }
+    if (deleted.isEmpty) return 0;
+
+    // The inboxes may have changed in the meantime.
+    final remaining = [
+      for (final inbox in state.inboxes)
+        if (!deleted.contains(inbox.id)) inbox,
+    ];
+    if (deleted.contains(state.account?.id)) {
+      _activate(remaining.firstOrNull, remaining);
+    } else {
+      state = state.copyWith(inboxes: remaining);
+    }
+    await _save();
+    return deleted.length;
+  }
+
   void _activate(MailSession? session, List<MailSession> inboxes) {
     // The client must point at the new inbox before listeners start loading.
     _apiClient.useSession(session);
