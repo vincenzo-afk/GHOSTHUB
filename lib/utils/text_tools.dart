@@ -137,6 +137,36 @@ Uri? findConfirmLink({required String html, required String text}) {
   return null;
 }
 
+final _shownDomain = RegExp(
+  r'^(?:https?://)?(?:www\.)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?:[/?#:]\S*)?$',
+);
+final _fileName = RegExp(r'\.(?:pdf|docx?|xlsx?|zip|png|jpe?g|txt|html?)$');
+final _ipAddress = RegExp(r'^(?:\d{1,3}\.){3}\d{1,3}$|:');
+
+/// What looks suspicious about a link that a message shows as [label].
+List<String> linkWarnings(Uri uri, {String label = ''}) {
+  final host = uri.host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+  if (host.isEmpty) return const [];
+  final text = label.trim().toLowerCase();
+  final shown =
+      _fileName.hasMatch(text) ? null : _shownDomain.firstMatch(text)?[1];
+  final isOther = shown != null &&
+      shown != host &&
+      !host.endsWith('.$shown') &&
+      !shown.endsWith('.$host');
+  return [
+    if (isOther) 'The message shows $shown, but this link opens $host.',
+    if (uri.userInfo.isNotEmpty)
+      'The text before the @ is not the website. This link opens $host.',
+    if (host.contains('xn--') || host.contains('%'))
+      'The address uses letters that can imitate another website.',
+    if (_ipAddress.hasMatch(host))
+      'The address is a number instead of a name, which is unusual.',
+    if (uri.isScheme('http'))
+      'The page is not encrypted. Others could read what you enter.',
+  ];
+}
+
 final _trackingParameter = RegExp(
   r'^(?:utm_\w+|mc_[ce]id|_hs(?:enc|mi)|hsctatracking|mkt_tok|fbclid|gclid|'
   r'dclid|gbraid|wbraid|msclkid|yclid|twclid|ttclid|igshid|vero_(?:id|conv)|'

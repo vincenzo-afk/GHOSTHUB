@@ -19,11 +19,13 @@ void main() {
     );
     const clean = 'https://a.example/?id=1';
     const original = 'https://a.example/?id=1&utm_source=mail';
+    const warning =
+        'The message shows bank.com, but this link opens a.example.';
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
           builder: (context) => TextButton(
-            onPressed: () => openLink(context, original),
+            onPressed: () => openLink(context, original, label: 'bank.com'),
             child: const Text('Link'),
           ),
         ),
@@ -33,6 +35,7 @@ void main() {
     await tester.tap(find.text('Link'));
     await tester.pumpAndSettle();
     expect(find.text(clean), findsOneWidget);
+    expect(find.text(warning), findsOneWidget);
     await tester.tap(find.text('Copy'));
     await tester.pumpAndSettle();
     expect(copied, clean);

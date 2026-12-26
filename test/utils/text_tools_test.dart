@@ -85,6 +85,36 @@ void main() {
     });
   });
 
+  group('linkWarnings', () {
+    List<String> warnings(String link, [String label = '']) =>
+        linkWarnings(Uri.parse(link), label: label);
+
+    test('finds text that names another website', () {
+      expect(
+        warnings('https://evil.example/x', 'https://www.bank.com/login').single,
+        'The message shows bank.com, but this link opens evil.example.',
+      );
+      for (final (link, label) in [
+        ('https://www.bank.com/a', 'bank.com'),
+        ('https://mail.bank.com/a', 'BANK.com/a'),
+        ('https://bank.com/', 'www.bank.com'),
+        ('https://files.example/1', 'invoice.pdf'),
+        ('https://bank.com/', 'Sign in. Now'),
+      ]) {
+        expect(warnings(link, label), isEmpty, reason: '$link $label');
+      }
+    });
+
+    test('finds unusual addresses', () {
+      expect(warnings('https://bank.com@evil.example/').single, contains('@'));
+      expect(warnings('https://xn--pple-43d.com').single, contains('imitate'));
+      expect(warnings('https://\u0430pple.com').single, contains('imitate'));
+      expect(warnings('https://192.168.0.1/a').single, contains('number'));
+      expect(warnings('http://a.example').single, contains('not encrypted'));
+      expect(warnings('mailto:a@b.example'), isEmpty);
+    });
+  });
+
   group('withoutTracking', () {
     const cases = {
       'https://a.example/p?utm_source=x&utm_medium=y': 'https://a.example/p',

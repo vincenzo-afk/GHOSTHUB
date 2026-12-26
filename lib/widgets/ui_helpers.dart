@@ -46,14 +46,19 @@ Future<bool> confirm(
 }
 
 /// Shows where a link from a message really leads before opening it.
-Future<void> openLink(BuildContext context, String? url) async {
+/// [label] is the text of the link in the message.
+Future<void> openLink(
+  BuildContext context,
+  String? url, {
+  String label = '',
+}) async {
   final uri = Uri.tryParse(url?.trim() ?? '');
   if (uri == null || !const {'http', 'https', 'mailto'}.contains(uri.scheme)) {
     return;
   }
   final chosen = await showDialog<Uri>(
     context: context,
-    builder: (_) => _LinkDialog(uri: uri),
+    builder: (_) => _LinkDialog(uri: uri, label: label),
   );
   if (chosen == null) return;
 
@@ -70,8 +75,9 @@ Future<void> openLink(BuildContext context, String? url) async {
 
 class _LinkDialog extends StatefulWidget {
   final Uri uri;
+  final String label;
 
-  const _LinkDialog({required this.uri});
+  const _LinkDialog({required this.uri, required this.label});
 
   @override
   State<_LinkDialog> createState() => _LinkDialogState();
@@ -92,6 +98,23 @@ class _LinkDialogState extends State<_LinkDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SelectableText('$uri'),
+            for (final warning in linkWarnings(uri, label: widget.label))
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(Icons.warning_amber, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        warning,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (_clean != widget.uri)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
