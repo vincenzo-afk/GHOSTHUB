@@ -103,6 +103,7 @@ class _AddressCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(accountProvider);
     final unread = ref.watch(unreadCountProvider);
+    final codeMessage = ref.watch(recentCodeProvider);
     final address = state.account!.address;
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall
@@ -158,6 +159,22 @@ class _AddressCard extends ConsumerWidget {
               'Refresh the inbox to check for mail. The number of checks per '
               'day is limited. Others may be able to read this inbox.',
               style: muted,
+            ),
+          ],
+          if (codeMessage != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Code from ${codeMessage.senderName}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                CodeButton(code: codeMessage.verificationCode!),
+              ],
             ),
           ],
           const SizedBox(height: 16),

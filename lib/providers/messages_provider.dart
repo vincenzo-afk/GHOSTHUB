@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config/app_config.dart';
 import '../models/message.dart';
 import '../services/api_client.dart';
 import 'account_provider.dart';
@@ -328,6 +329,22 @@ class MessagesNotifier extends StateNotifier<MessagesState> {
 final messagesProvider = StateNotifierProvider<MessagesNotifier, MessagesState>(
   (ref) => MessagesNotifier(ref.watch(apiClientProvider), ref),
 );
+
+/// The newest message of the open inbox with a verification code, while the
+/// code is recent enough to be useful.
+final recentCodeProvider = Provider<Message?>((ref) {
+  final messages =
+      ref.watch(messagesProvider.select((state) => state.messages));
+  final limit = DateTime.now().subtract(AppConfig.recentCodeAge);
+  Message? newest;
+  for (final message in messages) {
+    if (message.createdAt.isAfter(newest?.createdAt ?? limit) &&
+        message.verificationCode != null) {
+      newest = message;
+    }
+  }
+  return newest;
+});
 
 /// Provider for unread message count
 final unreadCountProvider = Provider<int>((ref) {
