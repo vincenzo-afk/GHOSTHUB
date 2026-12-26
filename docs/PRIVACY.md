@@ -10,8 +10,8 @@ Ghosthub has no accounts, advertising or analytics, and no server of its own.
 | Saved messages and blocked senders | In the app: the device's secure storage |
 | Mail of temporary Gmail addresses | Received by shared Gmail accounts of the Gmailnator service, and requested through RapidAPI |
 | Phone numbers you rent and their SMS | Received and stored by SMSPool or SMSCode, under the account of the project, whose owner can see them. The app shows you only the numbers ordered on your device |
+| PIN of the app lock | In the app: the device's secure storage |
 | Sign-up details | Nowhere. They are made up on the device and not stored |
-| Last country and app chosen for a phone number | In the app: the device's secure storage |
 | API keys you enter in an app you built yourself | In the app: the device's secure storage. Sent only to the service they belong to |
 | Your own Gmail address in the generator | Nowhere. Variations are made on the device and nothing is stored |
 | Backup of the inboxes | The clipboard, when you copy one. It contains the passwords, so keep it somewhere safe |

@@ -14,13 +14,15 @@
 
 **"The Gmail service allows no more requests right now."** The daily limit, which all users share, is used up. Try again the next day.
 
-**"The balance at the service is too low for this number."** Try the other service. The owner of the account has to add money before more numbers can be ordered.
+**"There is no money left for new numbers right now."** Numbers are paid from the balance of the project at SMSPool and SMSCode. The owner has to add money first.
 
-**"No number is available for this choice right now."** Choose another country, or switch to the other service.
+**"No number is available right now."** Both services are out of cheap numbers. Try again later.
 
 **"The service did not confirm the order."** Try again before you close the app. The same order is not paid twice.
 
-**No SMS arrives on a rented number.** Some websites refuse these numbers. Cancel the number and try another. The service decides on refunds.
+**No SMS arrives on a phone number.** Some websites refuse temporary numbers. Get a new number and try again.
+
+**I forgot the PIN.** It cannot be recovered. Clear the data of Ghosthub in the Android settings, or reinstall it. This also removes your inboxes from the device, so restore them from a backup if you have one.
 
 **A backup is not accepted.** Paste all of the copied text. If you would exceed 10 inboxes, delete some first. A restored inbox only works while it still exists on the mail service.
 

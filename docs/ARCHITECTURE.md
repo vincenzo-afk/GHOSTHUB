@@ -60,21 +60,25 @@ List responses contain an excerpt only. The body is requested when a message is 
 
 ## Phone numbers
 
-`PhoneClient` has one implementation per service, and `PhoneNotifier` holds the state of each. The services keep the orders and their messages, so the app stores only a title for each number.
+`PhoneNotifier.generate` orders a number that can receive messages from any website. It asks each `PhoneClient` for its offers, picks random countries among those that cost at most `AppConfig.maxPhoneCents`, and moves on to the next offer or service if one is not available.
 
 Ordering spends money, so it follows stricter rules than other requests:
 
-- The user confirms a highest price, which is sent with the order.
-- Each order has an idempotency key. If the answer is lost, the order is repeated with the same key, which does not pay twice.
-- If the result is still unknown, the app says so instead of reporting a failure.
+- The price limit is sent with the order.
+- Each order has an idempotency key. If the answer is lost, the order is repeated with the same key, which does not pay twice. If the result is still unknown, the next tap repeats that same order first.
+- A number that is still waiting is given back when a new one replaces it.
 
-After a price is loaded, `findSameQuote` looks for the same country and website at the other service by name. The screen offers that service only if it is cheaper, or if the chosen one has no number. Nothing is ordered by comparing.
+The services keep the messages. The app stores only which orders were made on this device and shows nothing else, because all users of a release share one account. It asks for messages every 5 seconds, only while a number waits for one and the app is visible.
 
-Orders are checked every 5 seconds, only while a number waits for an SMS and the app is visible.
+`AppConfig.builtInKeys` holds the keys of a release build; without them, the app asks the user for a key.
 
-The key usually belongs to an account that all users share, so `PhoneNotifier` leaves out orders that were not made on this device. `AppConfig.builtInKeys` holds the keys of a release build; without them, the app asks the user for a key.
+## App lock
+
+`LockGate` wraps the navigator, so it also covers open dialogs. The app underneath keeps its state but receives no input. `LockNotifier` locks at startup and after the app was hidden for a minute. The lock keeps out someone who picks up an open phone. It does not encrypt anything beyond what secure storage already does.
 
 ## Message safety
+
+`linkWarnings` checks a link before it opens: text that names another website, a user name in the address, lookalike letters, bare IP addresses and missing encryption.
 
 `findConfirmLink` picks the link that confirms an address, first by its text and then by its path. It opens like every other link: `openLink` shows the full address and waits for the user. `withoutTracking` removes only parameters known to identify the reader and leaves the rest of the link unchanged, because links can be signed. The user can turn this off for each link.
 
