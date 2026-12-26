@@ -3,6 +3,13 @@
 The section for a version becomes its release notes, which the app shows with
 the update.
 
+## 2.2.0
+
+- My codes: every code from the open inbox, your saved messages and your phone numbers in one list
+- Hide the app in recent apps and block screenshots. Turn it on in the settings
+- Save several messages at once: long press to select them
+- Block everyone at a domain, not only one address
+
 ## 2.1.0
 
 - All phone numbers are now free: press one button to get a random number from one of 24 countries, with its own SMS inbox. Anyone can read these SMS, so do not use a number for anything important
