@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -121,6 +122,16 @@ class SettingsScreen extends ConsumerWidget {
           const _BlockedSendersTile(),
           const _Heading('Security'),
           const _AppLockTile(),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Hide in recent apps'),
+              subtitle: const Text(
+                'Shows an empty window there and blocks screenshots',
+              ),
+              value: settings.hideScreen,
+              onChanged: notifier.setHideScreen,
+            ),
           if (keyedServices.isNotEmpty) ...[
             const _Heading('API keys'),
             const Text(

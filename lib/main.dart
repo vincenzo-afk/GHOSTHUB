@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/settings_provider.dart';
 import 'screens/app_shell.dart';
 import 'screens/lock_screen.dart';
+import 'services/window_service.dart';
 import 'theme.dart';
 
 void main() {
@@ -15,6 +16,10 @@ class GhosthubApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(
+      settingsProvider.select((s) => s.hideScreen),
+      (_, hidden) => WindowService.setHidden(hidden),
+    );
     return MaterialApp(
       title: 'Ghosthub',
       debugShowCheckedModeBanner: false,

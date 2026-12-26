@@ -77,6 +77,7 @@ class AppConfig {
   static const String gmailMarksKey = 'gmail_marks';
   static const String freeNumbersKey = 'free_numbers';
   static const String startTabKey = 'start_tab';
+  static const String hideScreenKey = 'hide_screen';
 
   /// Written by versions before 2.1.0, which offered paid numbers.
   static const List<String> paidNumberKeys = [

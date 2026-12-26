@@ -18,6 +18,7 @@ void main() {
     await notifier.setTextScale(1.4);
     await notifier.setAutoDeleteDays(7);
     await notifier.setStartTab(2);
+    await notifier.setHideScreen(true);
 
     final restarted = SettingsNotifier();
     await pumpEventQueue();
@@ -30,11 +31,13 @@ void main() {
     expect(restarted.state.textScale, 1.4);
     expect(restarted.state.autoDeleteDays, 7);
     expect(restarted.state.startTab, 2);
+    expect(restarted.state.hideScreen, isTrue);
 
     await restarted.resetToDefaults();
     expect(restarted.state.pollingEnabled, isTrue);
     expect(restarted.state.autoDeleteDays, 0);
     expect(restarted.state.startTab, 0);
+    expect(restarted.state.hideScreen, isFalse);
     expect(restarted.state.autoCopyCodes, isFalse);
     expect(restarted.state.textScale, 1);
   });

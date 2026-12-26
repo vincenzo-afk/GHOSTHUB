@@ -29,6 +29,9 @@ class SettingsState {
   /// Index of the tab that the app opens with.
   final int startTab;
 
+  /// Whether recent apps and screenshots show nothing of the app.
+  final bool hideScreen;
+
   const SettingsState({
     this.pollingEnabled = true,
     this.pollingInterval = AppConfig.defaultPollingInterval,
@@ -39,6 +42,7 @@ class SettingsState {
     this.textScale = 1,
     this.autoDeleteDays = 0,
     this.startTab = 0,
+    this.hideScreen = false,
   });
 
   SettingsState copyWith({
@@ -51,6 +55,7 @@ class SettingsState {
     double? textScale,
     int? autoDeleteDays,
     int? startTab,
+    bool? hideScreen,
   }) {
     return SettingsState(
       pollingEnabled: pollingEnabled ?? this.pollingEnabled,
@@ -62,6 +67,7 @@ class SettingsState {
       textScale: textScale ?? this.textScale,
       autoDeleteDays: autoDeleteDays ?? this.autoDeleteDays,
       startTab: startTab ?? this.startTab,
+      hideScreen: hideScreen ?? this.hideScreen,
     );
   }
 }
@@ -76,6 +82,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
 
   Future<void> _loadSettings() async {
     try {
+      final hideScreen = await StorageService.getHideScreen();
       final (
         enabled,
         interval,
@@ -109,6 +116,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         textScale: textScale,
         autoDeleteDays: autoDeleteDays,
         startTab: startTab,
+        hideScreen: hideScreen,
       );
     } catch (_) {
       // Defaults stay in use when storage is unavailable.
@@ -168,6 +176,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         () => StorageService.storeStartTab(tab),
       );
 
+  Future<void> setHideScreen(bool enabled) => _apply(
+        state.copyWith(hideScreen: enabled),
+        () => StorageService.storeHideScreen(enabled),
+      );
+
   /// Resets all settings to defaults
   Future<void> resetToDefaults() async {
     const defaults = SettingsState();
@@ -180,6 +193,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await setTextScale(defaults.textScale);
     await setAutoDeleteDays(defaults.autoDeleteDays);
     await setStartTab(defaults.startTab);
+    await setHideScreen(defaults.hideScreen);
   }
 
   Future<void> _apply(SettingsState next, Future<void> Function() save) async {

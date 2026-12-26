@@ -216,6 +216,12 @@ class StorageService {
   static Future<bool> getAutoCopy() async =>
       await _storage.read(key: AppConfig.autoCopyKey) == 'true';
 
+  static Future<void> storeHideScreen(bool enabled) =>
+      _storage.write(key: AppConfig.hideScreenKey, value: '$enabled');
+
+  static Future<bool> getHideScreen() async =>
+      await _storage.read(key: AppConfig.hideScreenKey) == 'true';
+
   static Future<void> storeStartTab(int tab) =>
       _storage.write(key: AppConfig.startTabKey, value: '$tab');
 
