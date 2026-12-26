@@ -38,7 +38,7 @@ flowchart TD
 
 `exportInboxes` turns the inboxes, including their credentials, into JSON text, and `importInboxes` adds the ones that are missing. A backup that is damaged or would exceed the limit is refused as a whole.
 
-A temporary Gmail address is a third kind of inbox, created by `GmailClient` with the user's API key. The service limits requests per day, so `isCheckedManually` excludes these inboxes from all automatic checks, and failed requests are not repeated. The service also gives each message a new id in every response and cannot mark or delete messages. `GmailClient` therefore derives stable ids and remembers read and deleted messages in storage.
+A temporary Gmail address is a third kind of inbox, created by `GmailClient`. The service limits requests per day, so `isCheckedManually` excludes these inboxes from all automatic checks, and failed requests are not repeated. The service also gives each message a new id in every response and cannot mark or delete messages. `GmailClient` therefore derives stable ids and remembers read and deleted messages in storage.
 
 ## Messages
 
@@ -67,6 +67,8 @@ Ordering spends money, so it follows stricter rules than other requests:
 - If the result is still unknown, the app says so instead of reporting a failure.
 
 Orders are checked every 5 seconds, only while a number waits for an SMS and the app is visible.
+
+The key usually belongs to an account that all users share, so `PhoneNotifier` leaves out orders that were not made on this device. `AppConfig.builtInKeys` holds the keys of a release build; without them, the app asks the user for a key.
 
 ## Message safety
 

@@ -8,15 +8,15 @@
 
 **Messages from one sender are missing.** Check **Blocked senders** in the settings.
 
-**"Your Gmail API key was not accepted."** Open the Gmailnator page on RapidAPI, subscribe to a plan, and paste the key again in the settings.
+**"The Gmail service did not accept the API key" or "The service did not accept the API key."** The key was replaced or its subscription ended. Install the latest version of the app. As the owner, see [API keys](RELEASING.md#api-keys).
 
-**"Your Gmail plan allows no more requests right now."** The daily limit is used up. Wait until it resets, or choose a larger plan on RapidAPI.
+**"The Gmail service allows no more requests right now."** The daily limit, which all users share, is used up. Try again the next day.
 
-**"Your balance is too low."** Phone numbers are paid from your balance at SMSPool or SMSCode. Top it up on the website of the service.
+**"The balance at the service is too low for this number."** Try the other service. The owner of the account has to add money before more numbers can be ordered.
 
 **"No number is available for this choice right now."** Choose another country, or switch to the other service.
 
-**"The service did not confirm the order."** The number may have been paid for. Refresh and look under **My numbers** before you try again.
+**"The service did not confirm the order."** Try again before you close the app. The same order is not paid twice.
 
 **No SMS arrives on a rented number.** Some websites refuse these numbers. Cancel the number and try another. The service decides on refunds.
 

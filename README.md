@@ -14,7 +14,7 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 **Addresses**
 
 - Random addresses, or names you choose, with up to 10 labeled inboxes at once
-- Temporary Gmail addresses, with your own [API key](#api-keys)
+- Temporary Gmail addresses, ready to use
 - Variations of your own Gmail address that all reach your normal inbox
 - Copy, share or show an address as a QR code, or copy new ones automatically
 - Made-up sign-up details: name, username, birth date and a strong password
@@ -32,7 +32,7 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 
 **Phone numbers**
 
-- Rent a temporary number and read its SMS in the app, with your own [API key](#api-keys)
+- Rent a temporary number and read its SMS in the app, without an account
 - The highest price is shown and confirmed before you pay
 - Codes copied with one tap, and numbers canceled from the app
 - Your last country and app are remembered for each service
@@ -63,14 +63,14 @@ If the download is not available, no version has been released yet.
 
 ## API keys
 
-Some features use services that need an account. Each user adds their own key under **Settings > API keys**. It stays in the secure storage of the device.
+Some features use services that need an account. Released versions of the app contain the keys of the project, so users enter nothing. The keys come from [repository secrets](docs/RELEASING.md#api-keys) and are never in the source code. An app you build yourself has no keys and asks for yours under **Settings > API keys**.
 
 | Feature | Service | Notes |
 |---|---|---|
-| Temporary Gmail addresses | [Gmailnator on RapidAPI](https://rapidapi.com/johndevz/api/gmailnator) | The free plan allowed 50 requests a day in December 2026. Creating an address, refreshing its inbox and opening a message each use one, so these inboxes are only checked when you refresh them. |
-| Phone numbers | [SMSPool](https://www.smspool.net/) or [SMSCode](https://smscode.gg/) | Each number is paid from your balance at the service, so top it up there first. |
+| Temporary Gmail addresses | [Gmailnator on RapidAPI](https://rapidapi.com/johndevz/api/gmailnator) | The free plan allowed 50 requests a day in December 2026, shared by everyone who uses the key. Creating an address, refreshing its inbox and opening a message each use one, so these inboxes are only checked when you refresh them. |
+| Phone numbers | [SMSPool](https://www.smspool.net/) or [SMSCode](https://smscode.gg/) | Each number is paid from the balance of the account the key belongs to. |
 
-Never put a key in the source code or in a build: anyone can extract it from the APK and use it up.
+A key inside an APK can be extracted. Keep only a small balance on these accounts, and replace a key that is misused.
 
 ## Documentation
 
