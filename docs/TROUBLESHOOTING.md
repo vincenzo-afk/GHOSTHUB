@@ -18,6 +18,8 @@
 
 **"This number is no longer available."** OnlineSIM replaces its free numbers from time to time. Remove it and get another.
 
+**Screenshots do not work.** Turn off **Hide in recent apps** in the settings.
+
 **I forgot the PIN.** It cannot be recovered. Clear the data of Ghosthub in the Android settings, or reinstall it. This also removes your inboxes from the device, so restore them from a backup if you have one.
 
 **A backup is not accepted.** Paste all of the copied text. If you would exceed 10 inboxes, delete some first. A restored inbox only works while it still exists on the mail service.

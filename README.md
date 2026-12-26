@@ -24,12 +24,13 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 **Inbox**
 
 - Verification codes found in messages and copied with one tap, also from the address screen
+- One list of all codes from the open inbox, saved messages and phone numbers
 - A button for the link that confirms your email address
 - Search, sorting, and filters for unread messages, codes and files
 - New codes copied by themselves, if you want that
 - Swipe to delete, delete everything from one sender or everything you have read, or long press to select several messages
-- Messages saved on the device stay readable and searchable after the inbox has expired
-- Blocked senders hidden from every inbox
+- Messages saved on the device, one by one or several at once, stay readable and searchable after the inbox has expired
+- Blocked senders, or everyone at a domain, hidden from every inbox
 - Automatic checking with an alert for new mail in any of your inboxes while the app is open
 - Attachment downloads (primary mail service only), sharing, and adjustable text size
 
@@ -45,6 +46,7 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 - Links listed with their real destination and confirmed before they open
 - Tracking parameters removed from links, and warnings about suspicious ones
 - Optional PIN to open the app
+- Optional empty window in recent apps, which also blocks screenshots
 - No accounts, advertising or analytics
 
 **App**

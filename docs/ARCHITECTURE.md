@@ -56,7 +56,7 @@ A temporary Gmail address is a third kind of inbox, created by `GmailClient`. Th
 
 List responses contain an excerpt only. The body is requested when a message is opened.
 
-`SavedMessagesNotifier` keeps up to 50 full messages in secure storage, independent of their inbox. `BlockedSendersNotifier` keeps the blocked addresses, and `MessagesNotifier` leaves their messages out of the list.
+`SavedMessagesNotifier` keeps up to 50 full messages in secure storage, independent of their inbox. `BlockedSendersNotifier` keeps the blocked addresses and domains, and `MessagesNotifier` leaves their messages out of the list.
 
 ## Phone numbers
 
@@ -69,6 +69,8 @@ The numbers are free and public. `FreeNumberNotifier.take` picks a random countr
 ## App lock
 
 `LockGate` wraps the navigator, so it also covers open dialogs. The app underneath keeps its state but receives no input. `LockNotifier` locks at startup and after the app was hidden for a minute. The lock keeps out someone who picks up an open phone. It does not encrypt anything beyond what secure storage already does.
+
+**Hide in recent apps** sets the Android window flag `FLAG_SECURE` through the `ghosthub/window` channel in `MainActivity`.
 
 ## Message safety
 
