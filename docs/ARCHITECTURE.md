@@ -8,6 +8,8 @@ flowchart TD
     P --> C[ApiClient]
     P --> N[PhoneClient]
     N --> Q[SMSPool or SMSCode]
+    P --> O[FreeNumberClient]
+    O --> L[OnlineSIM]
     P --> S[StorageService]
     P --> U[UpdateService]
     C --> M[Primary mail service]
@@ -60,7 +62,11 @@ List responses contain an excerpt only. The body is requested when a message is 
 
 ## Phone numbers
 
-`PhoneNotifier.generate` orders a number that can receive messages from any website. It asks each `PhoneClient` for its offers, picks random countries among those that cost at most `AppConfig.maxPhoneCents`, and moves on to the next offer or service if one is not available.
+There are two kinds, each with its own notifier.
+
+**Free numbers** are public. `FreeNumberNotifier.take` picks a random country and number from `FreeNumberClient`, and prefers one that received a message in the last two days. It remembers the newest message at that moment and shows only later ones. Up to 3 numbers are kept, and they are checked every 8 seconds for 30 minutes after the last one was taken. The service answers a request for an unknown number with another number, so each answer is compared with what was asked.
+
+**Private numbers** cost money. `PhoneNotifier.generate` orders a number that can receive messages from any website. It asks each `PhoneClient` for its offers, picks random countries among those that cost at most `AppConfig.maxPhoneCents`, and moves on to the next offer or service if one is not available.
 
 Ordering spends money, so it follows stricter rules than other requests:
 

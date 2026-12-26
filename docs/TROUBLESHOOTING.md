@@ -20,7 +20,9 @@
 
 **"The service did not confirm the order."** Try again before you close the app. The same order is not paid twice.
 
-**No SMS arrives on a phone number.** Some websites refuse temporary numbers. Get a new number and try again.
+**No SMS arrives on a phone number.** Many websites refuse free numbers because others used them before, and OnlineSIM hides the messages of banks and some other services. Get another number, or use a private one.
+
+**"This number is no longer available."** OnlineSIM replaces its free numbers from time to time. Remove it and get another.
 
 **I forgot the PIN.** It cannot be recovered. Clear the data of Ghosthub in the Android settings, or reinstall it. This also removes your inboxes from the device, so restore them from a backup if you have one.
 

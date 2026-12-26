@@ -16,6 +16,7 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 - Random addresses, or names you choose, with up to 10 labeled inboxes at once
 - Temporary Gmail addresses, ready to use
 - Variations of your own Gmail address that all reach your normal inbox
+- Copy, label or delete any inbox from the list
 - Copy, share or show an address as a QR code, or copy new ones automatically
 - Made-up sign-up details: name, username, birth date and a strong password, with or without symbols
 - Old inboxes deleted automatically, if you want that
@@ -34,8 +35,9 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 
 **Phone numbers**
 
-- One button gets a random temporary number, without an account
-- Its SMS and codes appear below it, copied with one tap
+- Free random numbers from 24 countries, without an account
+- Private numbers, whose SMS are not public, paid from the balance of the project
+- Each number has its own inbox, with codes copied with one tap. The last 3 free numbers are kept
 
 **Privacy**
 
@@ -48,7 +50,7 @@ Temporary email addresses that keep your real one private: a Flutter app and a w
 **App**
 
 - Black and white design, light and dark
-- Updates offered and installed from inside the Android app
+- Updates offered and installed from inside the Android app, with a list of what changed
 - Backup to move inboxes to another device
 
 **Website**
@@ -69,7 +71,9 @@ Some features use services that need an account. Released versions of the app co
 | Feature | Service | Notes |
 |---|---|---|
 | Temporary Gmail addresses | [Gmailnator on RapidAPI](https://rapidapi.com/johndevz/api/gmailnator) | The free plan allowed 50 requests a day in December 2026, shared by everyone who uses the key. Creating an address, refreshing its inbox and opening a message each use one, so these inboxes are only checked when you refresh them. |
-| Phone numbers | [SMSPool](https://www.smspool.net/) or [SMSCode](https://smscode.gg/) | Each number is paid from the balance of the account the key belongs to. |
+| Private phone numbers | [SMSPool](https://www.smspool.net/) or [SMSCode](https://smscode.gg/) | Each number is paid from the balance of the account the key belongs to. |
+
+Free phone numbers come from the public API of [OnlineSIM](https://onlinesim.io/openapi_docs/Onlinesim-API-UN/Onlinesim-API-UN-get-api-getfreelist), which needs no key.
 
 A key inside an APK can be extracted. Keep only a small balance on these accounts, and replace a key that is misused.
 
