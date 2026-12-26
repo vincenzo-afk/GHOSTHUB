@@ -53,6 +53,19 @@ class SettingsScreen extends ConsumerWidget {
             semanticFormatterCallback: (value) => '${(value * 100).round()}%',
             onChanged: notifier.setTextScale,
           ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Open the app on'),
+            trailing: DropdownButton<int>(
+              value: settings.startTab,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final (index, name) in AppConfig.tabs.indexed)
+                  DropdownMenuItem(value: index, child: Text(name)),
+              ],
+              onChanged: (tab) => notifier.setStartTab(tab!),
+            ),
+          ),
           const _Heading('Inbox'),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -111,7 +124,7 @@ class SettingsScreen extends ConsumerWidget {
           if (keyedServices.isNotEmpty) ...[
             const _Heading('API keys'),
             const Text(
-              'For Gmail addresses and phone numbers, from your own accounts.',
+              'For Gmail addresses, from your own account.',
             ),
           ],
           for (final service in keyedServices)

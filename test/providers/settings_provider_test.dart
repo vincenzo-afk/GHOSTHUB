@@ -17,6 +17,7 @@ void main() {
     await notifier.setAutoCopyCodes(true);
     await notifier.setTextScale(1.4);
     await notifier.setAutoDeleteDays(7);
+    await notifier.setStartTab(2);
 
     final restarted = SettingsNotifier();
     await pumpEventQueue();
@@ -28,10 +29,12 @@ void main() {
     expect(restarted.state.autoCopyCodes, isTrue);
     expect(restarted.state.textScale, 1.4);
     expect(restarted.state.autoDeleteDays, 7);
+    expect(restarted.state.startTab, 2);
 
     await restarted.resetToDefaults();
     expect(restarted.state.pollingEnabled, isTrue);
     expect(restarted.state.autoDeleteDays, 0);
+    expect(restarted.state.startTab, 0);
     expect(restarted.state.autoCopyCodes, isFalse);
     expect(restarted.state.textScale, 1);
   });
@@ -42,12 +45,14 @@ void main() {
       'theme_mode': 'pink',
       'message_text_scale': 'huge',
       'auto_delete_days': '-3',
+      'start_tab': '9',
     });
     final notifier = SettingsNotifier();
     await pumpEventQueue();
     expect(notifier.state.pollingInterval, 300);
     expect(notifier.state.themeMode, ThemeMode.system);
     expect(notifier.state.autoDeleteDays, 0);
+    expect(notifier.state.startTab, 3);
     expect(notifier.state.textScale, 1);
   });
 

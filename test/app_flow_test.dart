@@ -5,9 +5,11 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ghosthub/main.dart';
 import 'package:ghosthub/models/account.dart';
+import 'package:ghosthub/models/free_number.dart';
 import 'package:ghosthub/models/mail_session.dart';
 import 'package:ghosthub/models/message.dart';
 import 'package:ghosthub/providers/account_provider.dart';
+import 'package:ghosthub/providers/free_number_provider.dart';
 import 'package:ghosthub/providers/update_provider.dart';
 import 'package:ghosthub/services/update_service.dart';
 import 'package:ghosthub/widgets/ui_helpers.dart';
@@ -110,6 +112,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Code from Acme'), findsOneWidget);
     expect(find.widgetWithText(CodeButton, '222222'), findsOneWidget);
+  });
+
+  testWidgets('opens on the chosen tab', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({'start_tab': '2'});
+    await start(tester);
+    expect(tab(tester), 2);
+  });
+
+  testWidgets('counts new SMS until the phone tab is opened', (tester) async {
+    await start(tester);
+    final notifier = ProviderScope.containerOf(
+      tester.element(find.byType(NavigationBar)),
+    ).read(freeNumberProvider.notifier);
+    final number = FreeNumber(
+      country: 45,
+      number: '111',
+      fullNumber: '+45111',
+      sinceId: 1,
+      takenAt: DateTime.now(),
+    );
+    const sms = FreeSms(id: 2, sender: 'Acme', text: 'Hello');
+    notifier.state = FreeNumberState(numbers: [number]);
+    await tester.pump();
+    notifier.state = FreeNumberState(numbers: [number.copyWith(messages: [sms])]);
+    await tester.pumpAndSettle();
+    Finder count() => find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.text('1'),
+        );
+    final before = count().evaluate().length;
+    await tester.tap(find.text('Phone'));
+    await tester.pumpAndSettle();
+    expect(before - count().evaluate().length, 1);
   });
 
   testWidgets('deletes another inbox without opening it', (tester) async {

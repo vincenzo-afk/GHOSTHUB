@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config/app_config.dart';
 import '../models/message.dart';
 import '../providers/account_provider.dart';
+import '../providers/free_number_provider.dart';
 import '../providers/messages_provider.dart';
 import '../providers/other_inboxes_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/update_provider.dart';
+import '../services/storage_service.dart';
 import '../widgets/ui_helpers.dart';
 import 'home_screen.dart';
 import 'mailbox_screen.dart';
@@ -27,6 +30,10 @@ class _AppShellState extends ConsumerState<AppShell> {
   late final AppLifecycleListener _lifecycle;
   final _mailbox = GlobalKey<MailboxScreenState>();
   int _tab = 0;
+  bool _hasSelected = false;
+
+  /// SMS that arrived while the phone tab was not open.
+  int _newSms = 0;
 
   @override
   void initState() {
@@ -43,6 +50,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         _deleteOldInboxes();
       },
     );
+    _openStartTab();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref
@@ -69,7 +77,21 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  void _select(int tab) => setState(() => _tab = tab);
+  /// Opens the tab chosen in the settings, unless the user was faster.
+  Future<void> _openStartTab() async {
+    try {
+      final tab = await StorageService.getStartTab();
+      if (mounted && !_hasSelected && tab != _tab) _select(tab);
+    } catch (_) {
+      // The first tab stays open.
+    }
+  }
+
+  void _select(int tab) => setState(() {
+        _hasSelected = true;
+        _tab = tab;
+        if (tab == 2) _newSms = 0;
+      });
 
   void _announce(List<Message> arrivals) {
     final newest = arrivals.first;
@@ -156,14 +178,18 @@ class _AppShellState extends ConsumerState<AppShell> {
         if (known != null && count > known) _announceOther(id);
       }
     });
+    ref.listen(freeNumberProvider, (previous, next) {
+      final count = newFreeSms(previous, next).length;
+      if (count > 0 && _tab != 2) setState(() => _newSms += count);
+    });
     ref.listen(messagesProvider, (previous, next) {
       final arrivals = newArrivals(previous, next);
       if (arrivals.isNotEmpty) _announce(arrivals);
     });
 
-    Widget inboxIcon(IconData icon) => Badge.count(
-      count: unread,
-      isLabelVisible: unread > 0,
+    Widget badge(IconData icon, int count) => Badge.count(
+      count: count,
+      isLabelVisible: count > 0,
       child: Icon(icon),
     );
 
@@ -191,24 +217,24 @@ class _AppShellState extends ConsumerState<AppShell> {
           selectedIndex: _tab,
           onDestinationSelected: _select,
           destinations: [
-            const NavigationDestination(
-              icon: Icon(Icons.alternate_email),
-              label: 'Address',
+            NavigationDestination(
+              icon: const Icon(Icons.alternate_email),
+              label: AppConfig.tabs[0],
             ),
             NavigationDestination(
-              icon: inboxIcon(Icons.inbox_outlined),
-              selectedIcon: inboxIcon(Icons.inbox),
-              label: 'Inbox',
+              icon: badge(Icons.inbox_outlined, unread),
+              selectedIcon: badge(Icons.inbox, unread),
+              label: AppConfig.tabs[1],
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.sms_outlined),
-              selectedIcon: Icon(Icons.sms),
-              label: 'Phone',
+            NavigationDestination(
+              icon: badge(Icons.sms_outlined, _newSms),
+              selectedIcon: const Icon(Icons.sms),
+              label: AppConfig.tabs[2],
             ),
-            const NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: Icon(Icons.settings),
-              label: 'Settings',
+            NavigationDestination(
+              icon: const Icon(Icons.settings_outlined),
+              selectedIcon: const Icon(Icons.settings),
+              label: AppConfig.tabs[3],
             ),
           ],
         ),

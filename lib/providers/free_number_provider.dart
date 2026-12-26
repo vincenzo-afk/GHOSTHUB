@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 import '../config/app_config.dart';
 import '../models/free_number.dart';
 import '../services/api_exception.dart';
 import '../services/free_number_client.dart';
 import '../services/storage_service.dart';
-import 'phone_provider.dart';
 
 class FreeNumberState {
   /// The numbers the user took, newest first.
@@ -23,6 +23,24 @@ class FreeNumberState {
     this.isSearching = false,
     this.error,
   });
+}
+
+/// The messages that arrived between two states, with their numbers.
+List<(FreeNumber, FreeSms)> newFreeSms(
+  FreeNumberState? previous,
+  FreeNumberState next,
+) {
+  final known = {
+    for (final number in previous?.numbers ?? const <FreeNumber>[])
+      number.fullNumber: number.messages.firstOrNull?.id ?? 0,
+  };
+  return [
+    for (final number in next.numbers)
+      // A number that was not there before was taken or restored just now.
+      if (known[number.fullNumber] case final last?)
+        for (final sms in number.messages)
+          if (sms.id > last) (number, sms),
+  ];
 }
 
 /// Takes free public numbers and collects the messages they receive.
@@ -51,6 +69,11 @@ class FreeNumberNotifier extends StateNotifier<FreeNumberState> {
       if (mounted && numbers.isNotEmpty) _show(numbers);
     } catch (_) {
       // The user takes a new number.
+    }
+    try {
+      await StorageService.deletePaidNumberData();
+    } catch (_) {
+      // Tried again at the next start.
     }
   }
 
@@ -167,13 +190,17 @@ class FreeNumberNotifier extends StateNotifier<FreeNumberState> {
               for (final sms in listing.messages)
                 if (sms.id > newest) sms,
             ...number.messages,
-          ],
+          ].take(AppConfig.maxFreeSms).toList(),
         );
         // The list may have changed in the meantime.
         _show([
           for (final other in state.numbers)
             other.fullNumber == number.fullNumber ? updated : other,
         ]);
+        if (updated.messages.firstOrNull?.id != number.messages.firstOrNull?.id) {
+          await _save();
+        }
+        if (!mounted) return null;
       }
       return null;
     } catch (e) {
@@ -222,6 +249,12 @@ class FreeNumberNotifier extends StateNotifier<FreeNumberState> {
         isSearching: state.isSearching,
       );
 }
+
+final phoneHttpClientProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
 
 final freeNumberProvider =
     StateNotifierProvider<FreeNumberNotifier, FreeNumberState>((ref) {

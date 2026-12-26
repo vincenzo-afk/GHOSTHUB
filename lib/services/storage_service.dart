@@ -104,20 +104,12 @@ class StorageService {
     ];
   }
 
-  /// The phone numbers ordered on this device as "service/order id", oldest
-  /// first. Versions before 1.9.0 stored a title with each.
-  static Future<List<String>> getPhoneOrders() async {
-    final value = await _storage.read(key: AppConfig.phoneNumbersKey);
-    if (value == null) return const [];
-    final data = json.decode(value);
-    return List<String>.from(data is Map ? data.keys : data as List);
+  /// Removes what versions before 2.1.0 stored for paid numbers
+  static Future<void> deletePaidNumberData() async {
+    for (final key in AppConfig.paidNumberKeys) {
+      await _storage.delete(key: key);
+    }
   }
-
-  static Future<void> storePhoneOrders(List<String> orders) =>
-      _storage.write(
-        key: AppConfig.phoneNumbersKey,
-        value: json.encode(orders),
-      );
 
   /// Read and deleted messages of services that cannot remember them
   static Future<(List<String> seen, List<String> deleted)>
@@ -223,6 +215,16 @@ class StorageService {
 
   static Future<bool> getAutoCopy() async =>
       await _storage.read(key: AppConfig.autoCopyKey) == 'true';
+
+  static Future<void> storeStartTab(int tab) =>
+      _storage.write(key: AppConfig.startTabKey, value: '$tab');
+
+  static Future<int> getStartTab() async {
+    final value = int.tryParse(
+      await _storage.read(key: AppConfig.startTabKey) ?? '',
+    );
+    return (value ?? 0).clamp(0, AppConfig.tabs.length - 1);
+  }
 
   static Future<void> storeLoadImages(bool enabled) =>
       _storage.write(key: AppConfig.loadImagesKey, value: '$enabled');

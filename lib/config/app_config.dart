@@ -4,10 +4,11 @@ class AppConfig {
   static const String fallbackBaseUrl = 'https://api.guerrillamail.com/ajax.php';
 
   static const String gmailHost = 'gmailnator.p.rapidapi.com';
-  static const String smsPoolHost = 'api.smspool.net';
-  static const String smsCodeHost = 'api.smscode.gg';
   static const String freeNumberHost = 'onlinesim.io';
   static const int maxFreeNumbers = 3;
+
+  /// Messages kept for each number.
+  static const int maxFreeSms = 100;
 
   /// Countries tried to find a free number that still receives messages.
   static const int freeNumberAttempts = 5;
@@ -16,18 +17,6 @@ class AppConfig {
   /// The service answers from a cache for 5 seconds.
   static const Duration freeNumberPollingInterval = Duration(seconds: 8);
   static const Duration freeNumberPollingTime = Duration(minutes: 30);
-  static const Duration phonePollingInterval = Duration(seconds: 5);
-  static const int maxPhoneNumbers = 50;
-
-  /// What the services call a number for a website they do not list.
-  static const String smsPoolAnyService = '817';
-  static const String smsCodeAnyService = '683';
-
-  /// The most the app pays for one number, in US cents.
-  static const int maxPhoneCents = 10;
-
-  /// Countries tried at one service before the next service is used.
-  static const int phoneAttempts = 3;
 
   /// GitHub repository whose releases feed the in-app updater.
   static const String updateRepository = 'vincenzo-afk/GHOSTHUB';
@@ -45,6 +34,9 @@ class AppConfig {
 
   /// How long the address screen offers the newest verification code.
   static const Duration recentCodeAge = Duration(hours: 1);
+
+  /// Names of the tabs, one of which the app can open with.
+  static const List<String> tabs = ['Address', 'Inbox', 'Phone', 'Settings'];
 
   static const int minPinLength = 4;
   static const int maxPinLength = 8;
@@ -83,17 +75,20 @@ class AppConfig {
   static const String blockedSendersKey = 'blocked_senders';
   static const String gmailKeyKey = 'gmail_api_key';
   static const String gmailMarksKey = 'gmail_marks';
-  static const String smsPoolKeyKey = 'smspool_api_key';
-  static const String smsCodeKeyKey = 'smscode_api_key';
   static const String freeNumbersKey = 'free_numbers';
-  static const String phoneNumbersKey = 'phone_titles';
+  static const String startTabKey = 'start_tab';
+
+  /// Written by versions before 2.1.0, which offered paid numbers.
+  static const List<String> paidNumberKeys = [
+    'phone_titles',
+    'smspool_api_key',
+    'smscode_api_key',
+  ];
 
   /// API keys of the project, by storage key. Release builds receive them from
   /// repository secrets; other builds have none and ask the user instead.
   static Map<String, String> builtInKeys = const {
     gmailKeyKey: String.fromEnvironment('GMAILNATOR_KEY'),
-    smsPoolKeyKey: String.fromEnvironment('SMSPOOL_KEY'),
-    smsCodeKeyKey: String.fromEnvironment('SMSCODE_KEY'),
   };
 
   static String? builtInKey(String storageKey) {

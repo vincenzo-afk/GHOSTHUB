@@ -135,6 +135,16 @@ void main() {
     await notifier.refresh();
     expect(notifier.state.numbers.single.messages.single.code, '4821');
 
+    // They are there without a connection, too.
+    notifier.dispose();
+    isOffline = true;
+    notifier = create();
+    await notifier.refresh();
+    final kept = notifier.state.numbers.single.messages.single;
+    expect((kept.code, kept.sender), ('4821', 'Acme'));
+    expect(kept.createdAt, isNotNull);
+    isOffline = false;
+
     await notifier.remove(taken!);
     notifier.dispose();
     notifier = create();
@@ -150,6 +160,19 @@ void main() {
     await notifier.refresh();
     expect(notifier.state.numbers.single.isGone, isTrue);
     expect(notifier.state.numbers.single.messages, isEmpty);
+  });
+
+  test('removes what paid numbers left behind', () async {
+    FlutterSecureStorage.setMockInitialValues({
+      'phone_titles': '[]',
+      'smscode_api_key': 'old',
+      'theme_mode': 'dark',
+    });
+    await notifier.refresh();
+    expect(
+      await const FlutterSecureStorage().readAll(),
+      {'theme_mode': 'dark'},
+    );
   });
 
   test('explains a failure and keeps what is there', () async {

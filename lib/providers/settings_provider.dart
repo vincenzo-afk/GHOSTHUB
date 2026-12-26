@@ -26,6 +26,9 @@ class SettingsState {
   /// Age in days at which inboxes without a label are deleted; 0 keeps them.
   final int autoDeleteDays;
 
+  /// Index of the tab that the app opens with.
+  final int startTab;
+
   const SettingsState({
     this.pollingEnabled = true,
     this.pollingInterval = AppConfig.defaultPollingInterval,
@@ -35,6 +38,7 @@ class SettingsState {
     this.autoCopyCodes = false,
     this.textScale = 1,
     this.autoDeleteDays = 0,
+    this.startTab = 0,
   });
 
   SettingsState copyWith({
@@ -46,6 +50,7 @@ class SettingsState {
     bool? autoCopyCodes,
     double? textScale,
     int? autoDeleteDays,
+    int? startTab,
   }) {
     return SettingsState(
       pollingEnabled: pollingEnabled ?? this.pollingEnabled,
@@ -56,6 +61,7 @@ class SettingsState {
       autoCopyCodes: autoCopyCodes ?? this.autoCopyCodes,
       textScale: textScale ?? this.textScale,
       autoDeleteDays: autoDeleteDays ?? this.autoDeleteDays,
+      startTab: startTab ?? this.startTab,
     );
   }
 }
@@ -79,6 +85,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         autoCopyCodes,
         textScale,
         autoDeleteDays,
+        startTab,
       ) = await (
         StorageService.getPollingEnabled(),
         StorageService.getPollingInterval(),
@@ -88,6 +95,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         StorageService.getAutoCopyCodes(),
         StorageService.getTextScale(),
         StorageService.getAutoDeleteDays(),
+        StorageService.getStartTab(),
       ).wait;
       // A change made while loading is newer than what was stored.
       if (!mounted || _changed) return;
@@ -100,6 +108,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         autoCopyCodes: autoCopyCodes,
         textScale: textScale,
         autoDeleteDays: autoDeleteDays,
+        startTab: startTab,
       );
     } catch (_) {
       // Defaults stay in use when storage is unavailable.
@@ -154,6 +163,11 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
         () => StorageService.storeAutoDeleteDays(days),
       );
 
+  Future<void> setStartTab(int tab) => _apply(
+        state.copyWith(startTab: tab),
+        () => StorageService.storeStartTab(tab),
+      );
+
   /// Resets all settings to defaults
   Future<void> resetToDefaults() async {
     const defaults = SettingsState();
@@ -165,6 +179,7 @@ class SettingsNotifier extends StateNotifier<SettingsState> {
     await setAutoCopyCodes(defaults.autoCopyCodes);
     await setTextScale(defaults.textScale);
     await setAutoDeleteDays(defaults.autoDeleteDays);
+    await setStartTab(defaults.startTab);
   }
 
   Future<void> _apply(SettingsState next, Future<void> Function() save) async {

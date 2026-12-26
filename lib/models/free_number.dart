@@ -29,6 +29,23 @@ class FreeSms {
       createdAt: DateTime.tryParse('${json['created_at']}')?.toLocal(),
     );
   }
+
+  /// Reads what [toJson] wrote.
+  factory FreeSms.fromStorage(Map<String, dynamic> json) => FreeSms(
+        id: json['id'] as int,
+        sender: json['sender'] as String,
+        text: json['text'] as String,
+        code: json['code'] as String?,
+        createdAt: DateTime.tryParse('${json['createdAt']}'),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'sender': sender,
+        'text': text,
+        'code': code,
+        'createdAt': createdAt?.toIso8601String(),
+      };
 }
 
 /// A public phone number that the user took, with what it received since.
@@ -78,14 +95,18 @@ class FreeNumber {
         fullNumber: json['fullNumber'] as String,
         sinceId: json['sinceId'] as int,
         takenAt: DateTime.parse(json['takenAt'] as String),
+        messages: [
+          for (final sms in json['messages'] as List? ?? const [])
+            FreeSms.fromStorage(sms as Map<String, dynamic>),
+        ],
       );
 
-  /// Messages are not stored; they are loaded again.
   Map<String, dynamic> toJson() => {
         'country': country,
         'number': number,
         'fullNumber': fullNumber,
         'sinceId': sinceId,
         'takenAt': takenAt.toIso8601String(),
+        'messages': [for (final sms in messages) sms.toJson()],
       };
 }
