@@ -6,6 +6,16 @@ class AppConfig {
   static const String gmailHost = 'gmailnator.p.rapidapi.com';
   static const String smsPoolHost = 'api.smspool.net';
   static const String smsCodeHost = 'api.smscode.gg';
+  static const String freeNumberHost = 'onlinesim.io';
+  static const int maxFreeNumbers = 3;
+
+  /// Countries tried to find a free number that still receives messages.
+  static const int freeNumberAttempts = 5;
+  static const Duration freeNumberFreshness = Duration(days: 2);
+
+  /// The service answers from a cache for 5 seconds.
+  static const Duration freeNumberPollingInterval = Duration(seconds: 8);
+  static const Duration freeNumberPollingTime = Duration(minutes: 30);
   static const Duration phonePollingInterval = Duration(seconds: 5);
   static const int maxPhoneNumbers = 50;
 
@@ -75,6 +85,7 @@ class AppConfig {
   static const String gmailMarksKey = 'gmail_marks';
   static const String smsPoolKeyKey = 'smspool_api_key';
   static const String smsCodeKeyKey = 'smscode_api_key';
+  static const String freeNumbersKey = 'free_numbers';
   static const String phoneNumbersKey = 'phone_titles';
 
   /// API keys of the project, by storage key. Release builds receive them from
