@@ -228,11 +228,6 @@ final freeNumberProvider =
   final notifier = FreeNumberNotifier(
     FreeNumberClient(ref.watch(phoneHttpClientProvider)),
   );
-  Future.microtask(() async {
-    await notifier._restored;
-    if (notifier.mounted && notifier.state.numbers.isNotEmpty) {
-      await notifier.refresh();
-    }
-  });
+  Future.microtask(notifier.refresh);
   return notifier;
 });
