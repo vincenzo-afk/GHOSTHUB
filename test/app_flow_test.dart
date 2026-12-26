@@ -12,6 +12,7 @@ import 'package:ghosthub/providers/account_provider.dart';
 import 'package:ghosthub/providers/free_number_provider.dart';
 import 'package:ghosthub/providers/update_provider.dart';
 import 'package:ghosthub/services/update_service.dart';
+import 'package:ghosthub/services/window_service.dart';
 import 'package:ghosthub/widgets/ui_helpers.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -145,6 +146,66 @@ void main() {
     await tester.tap(find.text('Phone'));
     await tester.pumpAndSettle();
     expect(before - count().evaluate().length, 1);
+  });
+
+  testWidgets('hides the window when the setting is on', (tester) async {
+    final calls = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      WindowService.channel,
+      (call) async => calls.add(call.arguments),
+    );
+    FlutterSecureStorage.setMockInitialValues({'hide_screen': 'true'});
+    await start(tester);
+    expect(calls, [true]);
+  });
+
+  testWidgets('lists codes from mail and SMS, newest first', (tester) async {
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    when(api.getMessages()).thenAnswer(
+      (_) async => [
+        Message.fromJson({
+          'id': '1',
+          'from': {'address': 'hi@acme.com', 'name': 'Acme'},
+          'subject': 'Your code is 482913',
+          'createdAt': '2023-01-01T12:00:00Z',
+        }),
+      ],
+    );
+    await start(tester);
+    await tester.tap(find.text('Generate Email'));
+    await tester.pumpAndSettle();
+    ProviderScope.containerOf(tester.element(find.byType(NavigationBar)))
+        .read(freeNumberProvider.notifier)
+        .state = FreeNumberState(
+      numbers: [
+        FreeNumber(
+          country: 45,
+          number: '111',
+          fullNumber: '+45111',
+          sinceId: 1,
+          takenAt: DateTime.now(),
+          messages: [
+            FreeSms(
+              id: 2,
+              sender: 'Shop',
+              text: 'Code 7391',
+              code: '7391',
+              createdAt: DateTime.now(),
+            ),
+          ],
+        ),
+      ],
+    );
+    await tester.tap(find.text('My codes'));
+    await tester.pumpAndSettle();
+    expect(find.text('Shop to +45111'), findsOneWidget);
+    expect(find.text('Acme'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('7391')).dy,
+      lessThan(tester.getTopLeft(find.text('482913')).dy),
+    );
   });
 
   testWidgets('deletes another inbox without opening it', (tester) async {

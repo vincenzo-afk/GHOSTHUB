@@ -10,6 +10,7 @@ import '../providers/messages_provider.dart';
 import '../providers/other_inboxes_provider.dart';
 import '../providers/settings_provider.dart';
 import '../widgets/ui_helpers.dart';
+import 'codes_screen.dart';
 import 'gmail_screen.dart';
 import 'sign_up_screen.dart';
 import '../widgets/update_card.dart';
@@ -459,6 +460,12 @@ class _CreateButtons extends ConsumerWidget {
                     ),
                   ),
           child: const Text('Gmail generator'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const CodesScreen()),
+          ),
+          child: const Text('My codes'),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).push(
