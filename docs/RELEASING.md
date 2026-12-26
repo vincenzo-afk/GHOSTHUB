@@ -46,3 +46,15 @@ keyAlias=ghosthub
 storePassword=your password
 keyPassword=your password
 ```
+
+## API keys
+
+Releases contain the keys for Gmail addresses and phone numbers, so that users do not need any. The workflow reads them from three more repository secrets and stops without them:
+
+| Secret | Content |
+|---|---|
+| `GMAILNATOR_KEY` | RapidAPI key that is subscribed to Gmailnator |
+| `SMSPOOL_KEY` | SMSPool API key |
+| `SMSCODE_KEY` | SMSCode API token |
+
+Anyone can extract these keys from the APK, and everyone who uses the app orders numbers from your balance. Keep the balances small. To replace a key, create a new one at the service, run `gh secret set` with the name of the secret, and release a new version. Older versions stop working with that service.

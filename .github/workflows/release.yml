@@ -85,8 +85,21 @@ jobs:
 
       - name: Build APK
         if: steps.version.outputs.needed
+        env:
+          GMAILNATOR_KEY: ${{ secrets.GMAILNATOR_KEY }}
+          SMSPOOL_KEY: ${{ secrets.SMSPOOL_KEY }}
+          SMSCODE_KEY: ${{ secrets.SMSCODE_KEY }}
         run: |
-          flutter build apk --release --build-number=${{ steps.version.outputs.code }}
+          for name in GMAILNATOR_KEY SMSPOOL_KEY SMSCODE_KEY; do
+            [ -n "${!name}" ] || { echo "::error::The secret $name is missing"; exit 1; }
+          done
+          jq -n '{GMAILNATOR_KEY: env.GMAILNATOR_KEY, SMSPOOL_KEY: env.SMSPOOL_KEY, SMSCODE_KEY: env.SMSCODE_KEY}' > "$RUNNER_TEMP/keys.json"
+          flutter build apk --release --build-number=${{ steps.version.outputs.code }} \
+            --dart-define-from-file="$RUNNER_TEMP/keys.json"
+          unzip -p build/app/outputs/flutter-apk/app-release.apk lib/arm64-v8a/libapp.so > "$RUNNER_TEMP/libapp.so"
+          for name in GMAILNATOR_KEY SMSPOOL_KEY SMSCODE_KEY; do
+            grep -qaF -- "${!name}" "$RUNNER_TEMP/libapp.so" || { echo "::error::$name is not in the app"; exit 1; }
+          done
           cp build/app/outputs/flutter-apk/app-release.apk GhostHub.apk
 
       - name: Verify APK
