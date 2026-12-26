@@ -263,14 +263,7 @@ class _AddressCard extends ConsumerWidget {
 
   Future<void> _rename(BuildContext context, WidgetRef ref) async {
     final inbox = ref.read(accountProvider).activeInbox;
-    if (inbox == null) return;
-    final label = await showDialog<String>(
-      context: context,
-      builder: (_) => _LabelDialog(initial: inbox.label),
-    );
-    if (label != null) {
-      await ref.read(accountProvider.notifier).renameInbox(inbox.id, label);
-    }
+    if (inbox != null) await _labelInbox(context, ref, inbox);
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref) async {
@@ -284,9 +277,50 @@ class _AddressCard extends ConsumerWidget {
   }
 }
 
+Future<void> _labelInbox(
+  BuildContext context,
+  WidgetRef ref,
+  MailSession inbox,
+) async {
+  final label = await showDialog<String>(
+    context: context,
+    builder: (_) => _LabelDialog(initial: inbox.label),
+  );
+  if (label != null) {
+    await ref.read(accountProvider.notifier).renameInbox(inbox.id, label);
+  }
+}
+
+enum _InboxAction { copy, label, delete }
+
 /// Switches between saved inboxes; hidden while there is only one.
 class _InboxList extends ConsumerWidget {
   const _InboxList();
+
+  Future<void> _onAction(
+    BuildContext context,
+    WidgetRef ref,
+    MailSession inbox,
+    _InboxAction action,
+  ) async {
+    switch (action) {
+      case _InboxAction.copy:
+        await copyText(context, inbox.address, 'Address copied');
+      case _InboxAction.label:
+        await _labelInbox(context, ref, inbox);
+      case _InboxAction.delete:
+        final confirmed = await confirm(
+          context,
+          title: 'Delete inbox?',
+          message: '${inbox.address} and all its messages are removed for '
+              'good.',
+          action: 'Delete',
+        );
+        if (confirmed) {
+          await ref.read(accountProvider.notifier).deleteInbox(inbox);
+        }
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -324,13 +358,35 @@ class _InboxList extends ConsumerWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-            trailing: (unread[inbox.id] ?? 0) == 0
-                ? null
-                : Text(
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if ((unread[inbox.id] ?? 0) > 0)
+                  Text(
                     '${unread[inbox.id]} new',
                     style: theme.textTheme.labelLarge
                         ?.copyWith(fontWeight: FontWeight.w700),
                   ),
+                PopupMenuButton<_InboxAction>(
+                  tooltip: 'Options for ${inbox.address}',
+                  onSelected: (action) => _onAction(context, ref, inbox, action),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: _InboxAction.copy,
+                      child: Text('Copy address'),
+                    ),
+                    PopupMenuItem(
+                      value: _InboxAction.label,
+                      child: Text('Change label'),
+                    ),
+                    PopupMenuItem(
+                      value: _InboxAction.delete,
+                      child: Text('Delete inbox'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
             onTap: () =>
                 ref.read(accountProvider.notifier).selectInbox(inbox.id),
           ),

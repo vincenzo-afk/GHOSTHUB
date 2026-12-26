@@ -151,16 +151,25 @@ class AccountNotifier extends StateNotifier<AccountState> {
   /// Deletes the active inbox and activates the next saved one.
   Future<void> deleteAccount() async {
     final active = state.activeInbox;
-    if (active == null || state.isLoading) return;
+    if (active != null) await deleteInbox(active);
+  }
+
+  /// Deletes a saved inbox. The active one stays open unless it is deleted.
+  Future<void> deleteInbox(MailSession inbox) async {
+    if (state.isLoading) return;
     state = state.copyWith(isLoading: true, error: null);
     try {
-      await _apiClient.deleteInbox(active);
+      await _apiClient.deleteInbox(inbox);
       if (!mounted) return;
       final remaining = [
-        for (final inbox in state.inboxes)
-          if (inbox.id != active.id) inbox,
+        for (final other in state.inboxes)
+          if (other.id != inbox.id) other,
       ];
-      _activate(remaining.firstOrNull, remaining);
+      if (inbox.id == state.account?.id) {
+        _activate(remaining.firstOrNull, remaining);
+      } else {
+        state = state.copyWith(isLoading: false, inboxes: remaining);
+      }
       await _save();
     } catch (e) {
       if (mounted) {

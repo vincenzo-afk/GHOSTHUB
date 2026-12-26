@@ -112,6 +112,34 @@ void main() {
     expect(find.widgetWithText(CodeButton, '222222'), findsOneWidget);
   });
 
+  testWidgets('deletes another inbox without opening it', (tester) async {
+    tester.view.physicalSize = const Size(390, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await start(tester);
+    await tester.tap(find.text('Generate Email'));
+    await tester.pumpAndSettle();
+    when(api.createInbox()).thenAnswer(
+      (_) async => MailSession(
+        provider: MailProvider.fallback,
+        account: Account.fromJson({'id': 'b', 'address': 'b@example.com'}),
+      ),
+    );
+    await tester.tap(find.text('New random address'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Options for a@example.com'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete inbox'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('a@example.com'), findsNothing);
+    expect(find.text('b@example.com'), findsOneWidget);
+    final deleted =
+        verify(api.deleteInbox(captureAny)).captured.single as MailSession;
+    expect(deleted.id, 'a');
+  });
+
   testWidgets('copies a code when it arrives, if wanted', (tester) async {
     FlutterSecureStorage.setMockInitialValues({'auto_copy_codes': 'true'});
     String? copied;
