@@ -31,11 +31,13 @@ void main() {
     String intro = '',
     String html = '',
     String? from,
+    bool hasFiles = false,
   }) => Message.fromJson({
     'id': id,
     'from': {'address': from ?? '$id@example.com', 'name': 'Sender $id'},
     'subject': subject,
     'seen': seen,
+    'hasAttachments': hasFiles,
     'intro': intro,
     'html': [if (html.isNotEmpty) html],
     'createdAt': '2023-01-01T12:00:00Z',
@@ -243,7 +245,9 @@ void main() {
       tester,
       MessagesState(messages: [message('a', 'One'), message('b', 'Two')]),
     );
-    await tester.tap(find.byTooltip('Empty inbox'));
+    await tester.tap(find.byTooltip('Delete messages'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Empty inbox'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete all'));
     await tester.pumpAndSettle();
@@ -355,5 +359,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MessageDetailScreen), findsNothing);
     expect(find.text('No messages yet'), findsOneWidget);
+  });
+
+  testWidgets('deletes only read messages, and filters files', (tester) async {
+    await pump(
+      tester,
+      MessagesState(
+        messages: [
+          message('a', 'First', seen: true),
+          message('b', 'Second', hasFiles: true),
+        ],
+      ),
+    );
+    await tester.tap(find.text('With files'));
+    await tester.pumpAndSettle();
+    expect(find.text('First'), findsNothing);
+    expect(find.text('Second'), findsOneWidget);
+    await tester.tap(find.text('With files'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Delete messages'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete read messages'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
+    verify(api.deleteMessage('a')).called(1);
+    verifyNever(api.deleteMessage('b'));
+    expect(find.text('Second'), findsOneWidget);
   });
 }

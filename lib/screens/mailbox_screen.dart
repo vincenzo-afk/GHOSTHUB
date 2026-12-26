@@ -23,6 +23,7 @@ class MailboxScreenState extends ConsumerState<MailboxScreen> {
   final _search = TextEditingController();
   bool _unreadOnly = false;
   bool _codesOnly = false;
+  bool _filesOnly = false;
   bool _oldestFirst = false;
 
   /// Messages picked for a bulk action; not empty while selecting.
@@ -115,13 +116,35 @@ class MailboxScreenState extends ConsumerState<MailboxScreen> {
     }
   }
 
+  Future<void> _deleteRead(List<String> ids) async {
+    final confirmed = await confirm(
+      context,
+      title: 'Delete read messages?',
+      message:
+          ids.length == 1
+              ? '1 message is deleted for good.'
+              : '${ids.length} messages are deleted for good.',
+      action: 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+    final deleted = await ref
+        .read(messagesProvider.notifier)
+        .deleteMessages(ids);
+    if (!deleted && mounted) {
+      showMessage(context, 'Some messages could not be deleted.');
+    }
+  }
+
   List<Message> _filter(List<Message> messages) {
     final query = _search.text.trim().toLowerCase();
-    if (query.isEmpty && !_unreadOnly && !_codesOnly) return messages;
+    if (query.isEmpty && !_unreadOnly && !_codesOnly && !_filesOnly) {
+      return messages;
+    }
     return [
       for (final message in messages)
         if ((!_unreadOnly || !message.seen) &&
             (!_codesOnly || message.verificationCode != null) &&
+            (!_filesOnly || message.hasAttachments) &&
             (query.isEmpty || message.matches(query)))
           message,
     ];
@@ -141,6 +164,7 @@ class MailboxScreenState extends ConsumerState<MailboxScreen> {
         _search.clear();
         _unreadOnly = false;
         _codesOnly = false;
+        _filesOnly = false;
         _selected.clear();
       });
     });
@@ -179,10 +203,27 @@ class MailboxScreenState extends ConsumerState<MailboxScreen> {
                       onPressed: state.isRefreshing ? null : _refresh,
                     ),
                   if (state.messages.isNotEmpty)
-                    IconButton(
+                    PopupMenuButton<VoidCallback>(
                       icon: const Icon(Icons.delete_sweep_outlined),
-                      tooltip: 'Empty inbox',
-                      onPressed: _empty,
+                      tooltip: 'Delete messages',
+                      onSelected: (action) => action(),
+                      itemBuilder: (_) {
+                        final read = [
+                          for (final message in state.messages)
+                            if (message.seen) message.id,
+                        ];
+                        return [
+                          PopupMenuItem(
+                            enabled: read.isNotEmpty,
+                            value: () => _deleteRead(read),
+                            child: const Text('Delete read messages'),
+                          ),
+                          PopupMenuItem(
+                            value: _empty,
+                            child: const Text('Empty inbox'),
+                          ),
+                        ];
+                      },
                     ),
                 ],
                 bottom:
@@ -313,6 +354,11 @@ class MailboxScreenState extends ConsumerState<MailboxScreen> {
                 label: const Text('With code'),
                 selected: _codesOnly,
                 onSelected: (value) => setState(() => _codesOnly = value),
+              ),
+              FilterChip(
+                label: const Text('With files'),
+                selected: _filesOnly,
+                onSelected: (value) => setState(() => _filesOnly = value),
               ),
               FilterChip(
                 label: const Text('Oldest first'),
