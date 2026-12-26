@@ -30,6 +30,35 @@ void main() {
             {'ID': 9, 'name': 'Acme'},
           ],
         '/request/price' => {'price': '0.24'},
+        '/v2/balance' => {
+            'success': true,
+            'data': {
+              'balance': {'amount': '1.00'},
+            },
+          },
+        '/v2/orders' => {'success': true, 'data': <Object>[]},
+        '/v2/catalog/countries' => {
+            'success': true,
+            'data': [
+              {'id': 77, 'name': 'United Kingdom'},
+            ],
+          },
+        '/v2/catalog/services' => {
+            'success': true,
+            'data': [
+              {'id': 5, 'name': 'ACME'},
+            ],
+          },
+        '/v2/catalog/products' => {
+            'success': true,
+            'data': [
+              {
+                'catalog_product_id': 31,
+                'available': 4,
+                'price': {'amount': '0.10'},
+              },
+            ],
+          },
         '/purchase/sms' => {
             'success': 1,
             'number': 447700900123,
@@ -79,6 +108,29 @@ void main() {
     expect(find.textContaining('Balance'), findsNothing);
     expect(find.text('Country'), findsOneWidget);
     expect(paths, contains('/request/active'));
+  });
+
+  testWidgets('offers a lower price at the other service', (tester) async {
+    FlutterSecureStorage.setMockInitialValues({
+      'smspool_api_key': 'key',
+      'smscode_api_key': 'key',
+    });
+    await start(tester);
+    await tester.tap(find.text('Country'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('United Kingdom'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('App or website'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Acme'));
+    await tester.pumpAndSettle();
+    expect(find.text('Get a number for up to \$0.24'), findsOneWidget);
+
+    await tester.tap(find.text('Cheaper at SMSCode: up to \$0.10'));
+    await tester.pumpAndSettle();
+    expect(find.text('Get a number for up to \$0.10'), findsOneWidget);
+    expect(find.text('ACME'), findsOneWidget);
+    expect(find.textContaining('Cheaper'), findsNothing);
   });
 
   testWidgets('pays for a number only after confirmation and shows its SMS', (

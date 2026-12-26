@@ -403,3 +403,23 @@ class SmsCodeClient extends PhoneClient {
   Future<void> cancel(PhoneOrder order) =>
       _request('/orders/cancel', body: {'id': int.parse(order.id)});
 }
+
+/// Asks [client] for the price of the same country and website that were
+/// chosen at another service. Returns null when it does not offer them.
+Future<PhoneQuote?> findSameQuote(
+  PhoneClient client,
+  PhoneOption country,
+  PhoneOption service,
+) async {
+  String simplify(String name) =>
+      name.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+  PhoneOption? match(List<PhoneOption> options, PhoneOption wanted) => options
+      .where((option) => simplify(option.name) == simplify(wanted.name))
+      .firstOrNull;
+
+  final sameCountry = match(await client.getCountries(), country);
+  if (sameCountry == null) return null;
+  final sameService = match(await client.getServices(sameCountry), service);
+  if (sameService == null) return null;
+  return client.getQuote(sameCountry, sameService);
+}

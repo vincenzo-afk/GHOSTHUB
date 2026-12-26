@@ -7,6 +7,7 @@ import '../models/phone_order.dart';
 import '../providers/api_key_provider.dart';
 import '../providers/phone_provider.dart';
 import '../services/api_exception.dart';
+import '../services/phone_client.dart';
 import '../services/storage_service.dart';
 import '../widgets/api_key_dialog.dart';
 import '../widgets/ui_helpers.dart';
@@ -29,6 +30,12 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
   PhoneOption? _service;
   PhoneQuote? _quote;
   bool _isQuoting = false;
+
+  /// The same number at the other service, when that is the better offer.
+  PhoneQuote? _otherQuote;
+
+  KeyedService get _otherProvider =>
+      _services.firstWhere((service) => service != _provider);
 
   @override
   void initState() {
@@ -58,6 +65,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       _country = null;
       _service = null;
       _quote = null;
+      _otherQuote = null;
       _isQuoting = false;
     });
     _restoreChoice();
@@ -116,6 +124,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       // What is available depends on the country.
       _service = null;
       _quote = null;
+      _otherQuote = null;
     });
   }
 
@@ -136,6 +145,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
     final service = _service!;
     setState(() {
       _quote = null;
+      _otherQuote = null;
       _isQuoting = true;
     });
     PhoneQuote? quote;
@@ -159,6 +169,46 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
       _isQuoting = false;
     });
     if (error != null) showMessage(context, describeError(error));
+    await _compare(country, service, quote);
+  }
+
+  /// Looks for a better price at the other service.
+  Future<void> _compare(
+    PhoneOption country,
+    PhoneOption service,
+    PhoneQuote? quote,
+  ) async {
+    if (ref.read(apiKeyProvider(_otherProvider)) == null) return;
+    PhoneQuote? other;
+    try {
+      other = await findSameQuote(
+        ref.read(phoneClientProvider(_otherProvider)),
+        country,
+        service,
+      );
+    } catch (_) {
+      // Only an extra; the chosen service still works.
+    }
+    if (other == null ||
+        !mounted ||
+        country != _country ||
+        service != _service ||
+        (quote != null && quote.maxCents <= other.maxCents)) {
+      return;
+    }
+    setState(() => _otherQuote = other);
+  }
+
+  void _switchToOther(PhoneQuote quote) {
+    setState(() {
+      _provider = _otherProvider;
+      _country = quote.country;
+      _service = quote.service;
+      _quote = quote;
+      _otherQuote = null;
+      _isQuoting = false;
+    });
+    unawaited(_rememberChoice(quote.country, quote.service));
   }
 
   Future<void> _order(PhoneQuote quote) async {
@@ -280,6 +330,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
 
   List<Widget> _buildOrders(PhoneState state) {
     final quote = _quote;
+    final otherQuote = _otherQuote;
     return [
       if (!_provider.isShared) ...[
         Text(
@@ -313,6 +364,17 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
                   : 'Get a number for up to \$${quote.maxPrice}',
         ),
       ),
+      if (otherQuote != null) ...[
+        const SizedBox(height: 8),
+        OutlinedButton(
+          onPressed:
+              state.isOrdering ? null : () => _switchToOther(otherQuote),
+          child: Text(
+            '${quote == null ? 'Available' : 'Cheaper'} at '
+            '${_otherProvider.label}: up to \$${otherQuote.maxPrice}',
+          ),
+        ),
+      ],
       const SizedBox(height: 8),
       Text(
         'Numbers are reused by others later. Do not use one for an account '
