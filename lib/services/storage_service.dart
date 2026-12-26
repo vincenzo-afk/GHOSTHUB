@@ -81,8 +81,9 @@ class StorageService {
         : {for (final address in json.decode(value) as List) '$address'};
   }
 
-  static Future<String?> getApiKey(String storageKey) =>
-      _storage.read(key: storageKey);
+  /// The key built into the app, or else the one the user entered
+  static Future<String?> getApiKey(String storageKey) async =>
+      AppConfig.builtInKey(storageKey) ?? await _storage.read(key: storageKey);
 
   /// Stores an API key of the user; null removes it
   static Future<void> storeApiKey(String storageKey, String? value) =>

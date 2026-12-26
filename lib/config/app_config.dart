@@ -49,6 +49,19 @@ class AppConfig {
   static const String phoneTitlesKey = 'phone_titles';
   static const String phoneChoicesKey = 'phone_choices';
 
+  /// API keys of the project, by storage key. Release builds receive them from
+  /// repository secrets; other builds have none and ask the user instead.
+  static Map<String, String> builtInKeys = const {
+    gmailKeyKey: String.fromEnvironment('GMAILNATOR_KEY'),
+    smsPoolKeyKey: String.fromEnvironment('SMSPOOL_KEY'),
+    smsCodeKeyKey: String.fromEnvironment('SMSCODE_KEY'),
+  };
+
+  static String? builtInKey(String storageKey) {
+    final key = builtInKeys[storageKey] ?? '';
+    return key.isEmpty ? null : key;
+  }
+
   static const double minTextScale = 0.8;
   static const double maxTextScale = 1.8;
 

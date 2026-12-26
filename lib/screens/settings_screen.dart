@@ -19,6 +19,10 @@ class SettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    final keyedServices = [
+      for (final service in KeyedService.values)
+        if (!service.isShared) service,
+    ];
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
@@ -76,11 +80,13 @@ class SettingsScreen extends ConsumerWidget {
             onChanged: notifier.setAutoCopy,
           ),
           const _BlockedSendersTile(),
-          const _Heading('API keys'),
-          const Text(
-            'For Gmail addresses and phone numbers, from your own accounts.',
-          ),
-          for (final service in KeyedService.values)
+          if (keyedServices.isNotEmpty) ...[
+            const _Heading('API keys'),
+            const Text(
+              'For Gmail addresses and phone numbers, from your own accounts.',
+            ),
+          ],
+          for (final service in keyedServices)
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(service.title),

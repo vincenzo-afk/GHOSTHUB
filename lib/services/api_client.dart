@@ -64,7 +64,7 @@ class ApiClient {
   MailSession? get _gmailSession =>
       _session?.provider == MailProvider.gmail ? _session : null;
 
-  /// Creates a temporary Gmail address with the user's own API key.
+  /// Creates a temporary Gmail address at Gmailnator.
   Future<MailSession> createGmailInbox(GmailStyle style) =>
       _gmail.createInbox(style);
 

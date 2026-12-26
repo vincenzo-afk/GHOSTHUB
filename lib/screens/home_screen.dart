@@ -155,8 +155,8 @@ class _AddressCard extends ConsumerWidget {
           if (state.activeInbox?.isGmail ?? false) ...[
             const SizedBox(height: 8),
             Text(
-              'Refresh the inbox to check for mail. Your plan limits how often '
-              'you can do that per day. Others may be able to read this inbox.',
+              'Refresh the inbox to check for mail. The number of checks per '
+              'day is limited. Others may be able to read this inbox.',
               style: muted,
             ),
           ],

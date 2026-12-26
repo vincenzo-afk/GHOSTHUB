@@ -128,7 +128,7 @@ void main() {
           ),
         );
     status = 403;
-    await expectError('not accepted');
+    await expectError('did not accept');
     status = 429;
     await expectError('no more requests');
     // Repeating a request would use up the plan faster.

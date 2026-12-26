@@ -113,11 +113,11 @@ void main() {
             'success': 0,
             'message': '<p>Pool <b>Foxtrot</b>: Insufficient balance</p>',
           }, 422);
-      await expectError(pool.order(quote, 'k'), 'balance is too low');
+      await expectError(pool.order(quote, 'k'), 'is too low');
       reply = (_) => ok({'success': 0, 'type': 'OUT_OF_STOCK'}, 422);
       await expectError(pool.order(quote, 'k'), 'No number is available');
       reply = (_) => ok({'success': 0, 'type': 'INVALID_KEY'}, 401);
-      await expectError(pool.getBalance(), 'not accepted');
+      await expectError(pool.getBalance(), 'did not accept');
       // A refusal is final, so nothing was sent twice.
       expect(requests, hasLength(3));
     });

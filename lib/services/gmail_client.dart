@@ -11,7 +11,7 @@ import '../utils/text_tools.dart';
 import 'api_exception.dart';
 import 'storage_service.dart';
 
-/// Client for temporary Gmail addresses, used with the user's own API key.
+/// Client for temporary Gmail addresses.
 ///
 /// The service cannot mark or delete messages and gives every message a new id
 /// in each response. Both are made up for here: messages get an id derived from
@@ -183,9 +183,8 @@ class GmailClient {
     if (status != 200) {
       throw ApiException(
         switch (status) {
-          401 || 403 => 'Your Gmail API key was not accepted. Check the key '
-              'and that it is subscribed to Gmailnator.',
-          429 => 'Your Gmail plan allows no more requests right now. '
+          401 || 403 => 'The Gmail service did not accept the API key.',
+          429 => 'The Gmail service allows no more requests right now. '
               'Try again later.',
           _ => 'The Gmail service is unavailable right now.',
         },

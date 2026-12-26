@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../config/app_config.dart';
 import '../services/storage_service.dart';
 
-/// Services that need an API key of the user's own.
+/// Services that need an API key.
 enum KeyedService {
   gmail(
     storageKey: AppConfig.gmailKeyKey,
@@ -38,6 +38,9 @@ enum KeyedService {
   final String help;
   final String website;
 
+  /// Whether everyone uses the key, and so the account, of the project.
+  bool get isShared => AppConfig.builtInKey(storageKey) != null;
+
   const KeyedService({
     required this.storageKey,
     required this.label,
@@ -47,12 +50,13 @@ enum KeyedService {
   });
 }
 
-/// The user's API key for a service, or null when there is none.
+/// The API key for a service, or null when there is none.
 class ApiKeyNotifier extends StateNotifier<String?> {
   final KeyedService service;
   bool _changed = false;
 
-  ApiKeyNotifier(this.service) : super(null) {
+  ApiKeyNotifier(this.service)
+      : super(AppConfig.builtInKey(service.storageKey)) {
     _load();
   }
 

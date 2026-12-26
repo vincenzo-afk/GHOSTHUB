@@ -12,11 +12,11 @@ import 'storage_service.dart';
 /// Ordering again with the same key is safe; with another key it is not.
 class OrderUncertainException extends ApiException {
   const OrderUncertainException()
-      : super('The service did not confirm the order. Check your numbers '
-            'below before you try again.');
+      : super('The service did not confirm the order. Try again now: the '
+            'same order is not paid twice.');
 }
 
-/// Rents temporary phone numbers with the user's own account.
+/// Rents temporary phone numbers.
 abstract class PhoneClient {
   final http.Client _httpClient;
   final String _keyName;
@@ -112,10 +112,10 @@ abstract class PhoneClient {
     throw ApiException(
       switch (status) {
         _ when type.contains('BALANCE') || detail.contains('nsufficient bal') =>
-          'Your balance is too low. Top it up on the website of the service.',
+          'The balance at the service is too low for this number.',
         _ when type == 'OUT_OF_STOCK' || type == 'PRICE_NOT_FOUND' =>
           'No number is available for this choice right now.',
-        401 || 403 => 'Your API key was not accepted. Check it in the settings.',
+        401 || 403 => 'The service did not accept the API key.',
         429 => 'Too many requests. Wait a moment and try again.',
         >= 500 => 'The service is unavailable right now.',
         _ when detail.isNotEmpty => detail,
