@@ -24,6 +24,7 @@ enum _MenuAction {
   toggleHeaders,
   deleteSender,
   blockSender,
+  blockDomain,
 }
 
 class MessageDetailScreen extends ConsumerStatefulWidget {
@@ -113,18 +114,24 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
     }
   }
 
-  Future<void> _blockSender() async {
+  /// Domain of the sender, such as example.com.
+  String get _domain =>
+      _message.from.address.substring(_message.from.address.indexOf('@') + 1);
+
+  /// Hides a sender, or everyone at a domain.
+  Future<void> _block(String blocked) async {
+    final isDomain = !blocked.contains('@');
     final confirmed = await confirm(
       context,
-      title: 'Block this sender?',
-      message: 'Messages from ${_message.from.address} are hidden in all your '
-          'inboxes. You can undo this in the settings.',
+      title: isDomain ? 'Block everyone at $blocked?' : 'Block this sender?',
+      message: 'Messages from ${isDomain ? 'any address at ' : ''}$blocked are '
+          'hidden in all your inboxes. You can undo this in the settings.',
       action: 'Block',
     );
     if (!confirmed || !mounted) return;
     final notifier = ref.read(blockedSendersProvider.notifier);
     Navigator.of(context).pop();
-    await notifier.block(_message.from.address);
+    await notifier.block(blocked);
   }
 
   /// Messages of this sender in the open inbox.
@@ -188,7 +195,9 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
       case _MenuAction.deleteSender:
         _deleteSender();
       case _MenuAction.blockSender:
-        _blockSender();
+        _block(_message.from.address);
+      case _MenuAction.blockDomain:
+        _block(_domain);
     }
   }
 
@@ -331,6 +340,11 @@ class _MessageDetailScreenState extends ConsumerState<MessageDetailScreen> {
                 const PopupMenuItem(
                   value: _MenuAction.blockSender,
                   child: Text('Block sender'),
+                ),
+              if (!widget.isSavedCopy && _message.from.address.contains('@'))
+                PopupMenuItem(
+                  value: _MenuAction.blockDomain,
+                  child: Text('Block $_domain'),
                 ),
             ],
           ),

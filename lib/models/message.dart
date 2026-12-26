@@ -81,9 +81,13 @@ class Message {
     );
   }
 
-  /// Whether the sender is one of [addresses], given in lower case.
-  bool isFromAny(Set<String> addresses) =>
-      addresses.contains(from.address.trim().toLowerCase());
+  /// Whether [blocked] has the address of the sender or its domain, given in
+  /// lower case.
+  bool isFromAny(Set<String> blocked) {
+    final address = from.address.trim().toLowerCase();
+    return blocked.contains(address) ||
+        blocked.contains(address.substring(address.lastIndexOf('@') + 1));
+  }
 
   /// Whether the subject, sender or preview contains [query], given in lower
   /// case.

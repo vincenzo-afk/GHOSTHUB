@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../services/storage_service.dart';
 
-/// Lower-case addresses whose messages are hidden in every inbox.
+/// Lower-case addresses and domains, such as example.com, whose messages are
+/// hidden in every inbox.
 class BlockedSendersNotifier extends StateNotifier<Set<String>> {
   late final Future<void> _loaded = _load();
 

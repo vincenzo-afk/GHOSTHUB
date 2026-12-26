@@ -29,4 +29,15 @@ void main() {
     expect(emptyAddressMessage.senderInitials, '?');
     expect(shortAddressMessage.senderInitials, 'A');
   });
+
+  test('a block covers an address or a whole domain', () {
+    final message = Message.fromJson({
+      'id': '1',
+      'from': {'address': 'News@Acme.com'},
+    });
+    expect(message.isFromAny({'news@acme.com'}), isTrue);
+    expect(message.isFromAny({'acme.com'}), isTrue);
+    expect(message.isFromAny({'other@acme.com', 'me.com'}), isFalse);
+    expect(message.isFromAny({}), isFalse);
+  });
 }
