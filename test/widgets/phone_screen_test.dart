@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghosthub/config/app_config.dart';
 import 'package:ghosthub/providers/phone_provider.dart';
 import 'package:ghosthub/screens/phone_screen.dart';
 import 'package:ghosthub/theme.dart';
@@ -64,6 +65,20 @@ void main() {
     await start(tester);
     expect(find.text('Add your API key'), findsOneWidget);
     expect(paths, isEmpty);
+  });
+
+  testWidgets('needs no key from the user when one is built in', (
+    tester,
+  ) async {
+    final none = AppConfig.builtInKeys;
+    AppConfig.builtInKeys = const {AppConfig.smsPoolKeyKey: 'shared'};
+    addTearDown(() => AppConfig.builtInKeys = none);
+    FlutterSecureStorage.setMockInitialValues({});
+    await start(tester);
+    expect(find.text('Add your API key'), findsNothing);
+    expect(find.textContaining('Balance'), findsNothing);
+    expect(find.text('Country'), findsOneWidget);
+    expect(paths, contains('/request/active'));
   });
 
   testWidgets('pays for a number only after confirmation and shows its SMS', (

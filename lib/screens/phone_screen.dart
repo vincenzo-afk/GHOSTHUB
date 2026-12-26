@@ -165,9 +165,9 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
     final confirmed = await confirm(
       context,
       title: 'Get this number?',
-      message: '${quote.title}\n\nUp to \$${quote.maxPrice} is paid from your '
+      message: '${quote.title}\n\nUp to \$${quote.maxPrice} is paid from the '
           '${_provider.label} balance. If no message arrives in time, '
-          '${_provider.label} returns it to your balance.',
+          '${_provider.label} returns it.',
       action: 'Pay and get number',
     );
     if (!confirmed || !mounted) return;
@@ -181,7 +181,7 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
     final confirmed = await confirm(
       context,
       title: 'Cancel this number?',
-      message: 'You get your money back, and messages to ${order.number} no '
+      message: 'The price is returned, and messages to ${order.number} no '
           'longer reach you.',
       action: 'Cancel number',
     );
@@ -281,11 +281,13 @@ class _PhoneScreenState extends ConsumerState<PhoneScreen> {
   List<Widget> _buildOrders(PhoneState state) {
     final quote = _quote;
     return [
-      Text(
-        state.balance == null ? 'Balance' : 'Balance: \$${state.balance}',
-        style: _heading,
-      ),
-      const SizedBox(height: 8),
+      if (!_provider.isShared) ...[
+        Text(
+          state.balance == null ? 'Balance' : 'Balance: \$${state.balance}',
+          style: _heading,
+        ),
+        const SizedBox(height: 8),
+      ],
       _ChoiceTile(
         label: 'Country',
         value: _country?.name,

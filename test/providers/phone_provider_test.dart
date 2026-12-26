@@ -1,5 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ghosthub/config/app_config.dart';
 import 'package:ghosthub/models/phone_order.dart';
 import 'package:ghosthub/providers/api_key_provider.dart';
 import 'package:ghosthub/providers/phone_provider.dart';
@@ -113,6 +114,36 @@ void main() {
     expect(await notifier.order(_quote), isNotNull);
     expect(client.keys[2], isNot(client.keys[0]));
     notifier.dispose();
+  });
+
+  test('hides the numbers of others on a shared account', () async {
+    final none = AppConfig.builtInKeys;
+    AppConfig.builtInKeys = const {AppConfig.smsCodeKeyKey: 'shared'};
+    addTearDown(() => AppConfig.builtInKeys = none);
+    const other = PhoneOrder(
+      id: 'B',
+      number: '+1999',
+      title: '',
+      status: PhoneOrderStatus.received,
+      code: '1111',
+    );
+
+    client.orders = [other];
+    await notifier.refresh();
+    expect(notifier.state.orders, isEmpty);
+
+    await notifier.order(_quote);
+    await pumpEventQueue();
+    client.orders = [...client.orders, other];
+    await notifier.refresh();
+    expect(notifier.state.orders.single.id, 'A');
+    notifier.dispose();
+
+    // It is still known after a restart.
+    final restarted = PhoneNotifier(client, KeyedService.smsCode);
+    await restarted.refresh();
+    expect(restarted.state.orders.single.id, 'A');
+    restarted.dispose();
   });
 
   test('removes a cancelled number', () async {

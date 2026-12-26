@@ -52,6 +52,9 @@ class PhoneNotifier extends StateNotifier<PhoneState> {
   Timer? _timer;
   bool _inForeground = true;
 
+  /// Orders made since the app was opened.
+  final Set<String> _orderedIds = {};
+
   /// Keys of orders whose outcome is unknown, by what was ordered.
   final Map<String, String> _openOrderKeys = {};
 
@@ -84,7 +87,14 @@ class PhoneNotifier extends StateNotifier<PhoneState> {
     final titles = await _titles();
     return [
       for (final order in orders)
-        order.withTitle(titles['${_service.name}/${order.id}'] ?? order.title),
+        // Others order from a shared account too, and their messages are
+        // none of this user's business.
+        if (!_service.isShared ||
+            _orderedIds.contains(order.id) ||
+            titles.containsKey('${_service.name}/${order.id}'))
+          order.withTitle(
+            titles['${_service.name}/${order.id}'] ?? order.title,
+          ),
     ];
   }
 
@@ -137,6 +147,7 @@ class PhoneNotifier extends StateNotifier<PhoneState> {
     try {
       final order = await _client.order(quote, key);
       _openOrderKeys.remove(subject);
+      _orderedIds.add(order.id);
       await _rememberTitle(order);
       if (!mounted) return order;
       state = state.copyWith(
