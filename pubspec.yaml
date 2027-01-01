@@ -11,24 +11,24 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  http: ^1.1.0
-  flutter_riverpod: ^2.4.0
-  flutter_secure_storage: ^9.0.0
+  http: ^1.7.0
+  flutter_riverpod: ^3.4.3
+  flutter_secure_storage: ^10.3.4
   flutter_html: ^3.0.0-beta.2
-  intl: ^0.18.1
+  intl: ^0.20.3
   ota_update: ^7.0.2
-  package_info_plus: ^8.3.1
+  package_info_plus: ^9.0.1
   qr_flutter: ^4.1.0
-  share_plus: ^11.1.0
-  url_launcher: ^6.3.1
+  share_plus: ^12.0.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
+  flutter_lints: ^6.0.0
   mockito: ^5.4.2
-  build_runner: ^2.4.7
-  flutter_launcher_icons: ^0.13.1
+  build_runner: ^2.17.2
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
